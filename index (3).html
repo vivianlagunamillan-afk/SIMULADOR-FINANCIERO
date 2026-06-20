@@ -1,0 +1,3440 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Indicadores Financieros</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.1/jspdf.plugin.autotable.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://apis.google.com/js/api.js"></script>
+<style>
+
+:root{
+  --navy-950:#0a1220;
+  --navy-900:#0f1b2d;
+  --navy-800:#16263d;
+  --navy-700:#1f3552;
+  --navy-600:#2b4669;
+  --navy-line:#2a3d5c;
+  --paper:#f4f1ea;
+  --paper-dim:#e9e4d8;
+  --ink:#1a1f29;
+  --ink-soft:#5b6472;
+  --gold:#c9a227;
+  --gold-bright:#e0bb3e;
+  --gold-dim:#8a7220;
+  --green:#3f8d5b;
+  --green-bg:#e7f2ea;
+  --red:#b34a3c;
+  --red-bg:#f7e9e6;
+  --serif:'Source Serif 4','Iowan Old Style',Georgia,serif;
+  --sans:'IBM Plex Sans',-apple-system,Segoe UI,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,monospace;
+}
+@font-face{
+  font-family:'Source Serif 4';
+  src:local('Source Serif 4'),local('Georgia');
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{
+  font-family:var(--sans);
+  background:var(--navy-950);
+  color:var(--paper);
+  min-height:100vh;
+  -webkit-font-smoothing:antialiased;
+}
+::selection{background:var(--gold);color:var(--navy-950);}
+a{color:inherit;}
+
+/* ===== Scrollbar ===== */
+::-webkit-scrollbar{width:10px;height:10px;}
+::-webkit-scrollbar-track{background:var(--navy-900);}
+::-webkit-scrollbar-thumb{background:var(--navy-600);border-radius:6px;}
+::-webkit-scrollbar-thumb:hover{background:var(--gold-dim);}
+
+/* ===== Layout shell ===== */
+.shell{
+  display:grid;
+  grid-template-columns:280px 1fr;
+  min-height:100vh;
+}
+@media (max-width:980px){
+  .shell{grid-template-columns:1fr;}
+  .sidebar{position:sticky;top:0;z-index:50;}
+}
+
+/* ===== Sidebar ===== */
+.sidebar{
+  background:linear-gradient(180deg,var(--navy-900),var(--navy-950) 70%);
+  border-right:1px solid var(--navy-line);
+  padding:28px 22px;
+  display:flex;
+  flex-direction:column;
+  gap:26px;
+}
+.brand{
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  border-bottom:1px solid var(--navy-line);
+  padding-bottom:20px;
+}
+.brand .mark{
+  font-family:var(--serif);
+  font-size:1.55rem;
+  font-weight:600;
+  letter-spacing:.01em;
+  color:var(--paper);
+  display:flex;
+  align-items:baseline;
+  gap:8px;
+}
+.brand .mark em{
+  font-style:normal;
+  color:var(--gold);
+}
+.brand .tag{
+  font-size:.72rem;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  color:var(--ink-soft);
+  font-weight:500;
+}
+
+.nav-group{display:flex;flex-direction:column;gap:2px;}
+.nav-label{
+  font-size:.68rem;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:var(--gold-dim);
+  font-weight:600;
+  margin:4px 0 8px 10px;
+}
+.nav-btn{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  background:transparent;
+  border:none;
+  color:var(--paper-dim);
+  font-family:var(--sans);
+  font-size:.92rem;
+  text-align:left;
+  padding:10px 12px;
+  border-radius:7px;
+  cursor:pointer;
+  transition:background .15s,color .15s;
+  position:relative;
+}
+.nav-btn .num{
+  font-family:var(--mono);
+  font-size:.72rem;
+  color:var(--ink-soft);
+  width:18px;
+}
+.nav-btn:hover{background:var(--navy-800);color:var(--paper);}
+.nav-btn.active{
+  background:var(--navy-700);
+  color:var(--gold-bright);
+  font-weight:600;
+}
+.nav-btn.active .num{color:var(--gold);}
+.nav-btn.active::before{
+  content:'';
+  position:absolute;
+  left:-22px;
+  top:0;bottom:0;
+  width:3px;
+  background:var(--gold);
+  border-radius:0 3px 3px 0;
+}
+
+.side-actions{
+  margin-top:auto;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  border-top:1px solid var(--navy-line);
+  padding-top:18px;
+}
+.btn{
+  font-family:var(--sans);
+  font-size:.85rem;
+  font-weight:600;
+  padding:10px 14px;
+  border-radius:7px;
+  border:1px solid var(--navy-line);
+  background:var(--navy-800);
+  color:var(--paper);
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  justify-content:center;
+  transition:transform .12s,border-color .12s,background .12s;
+}
+.btn:hover{border-color:var(--gold-dim);background:var(--navy-700);}
+.btn:active{transform:scale(.98);}
+.btn-gold{
+  background:var(--gold);
+  color:var(--navy-950);
+  border-color:var(--gold);
+}
+.btn-gold:hover{background:var(--gold-bright);border-color:var(--gold-bright);}
+.btn-ghost{background:transparent;}
+.btn-sm{padding:7px 10px;font-size:.78rem;}
+.btn:disabled{opacity:.45;cursor:not-allowed;}
+input[type=file]{display:none;}
+
+.status-pill{
+  font-size:.72rem;
+  font-family:var(--mono);
+  color:var(--ink-soft);
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:4px 2px;
+}
+.status-dot{
+  width:7px;height:7px;border-radius:50%;
+  background:var(--ink-soft);
+}
+.status-dot.ok{background:var(--green);box-shadow:0 0 6px var(--green);}
+.status-dot.warn{background:var(--gold);box-shadow:0 0 6px var(--gold);}
+
+/* ===== Main ===== */
+.main{
+  background:var(--paper);
+  color:var(--ink);
+  min-height:100vh;
+}
+.topbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:22px 36px;
+  border-bottom:1px solid var(--paper-dim);
+  background:var(--paper);
+  position:sticky;
+  top:0;
+  z-index:30;
+  flex-wrap:wrap;
+  gap:14px;
+}
+.topbar h1{
+  font-family:var(--serif);
+  font-size:1.5rem;
+  font-weight:600;
+  letter-spacing:-.01em;
+}
+.topbar .sub{
+  font-size:.82rem;
+  color:var(--ink-soft);
+  margin-top:2px;
+}
+.year-controls{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  background:#fff;
+  border:1px solid var(--paper-dim);
+  border-radius:8px;
+  padding:4px;
+}
+.year-chip{
+  font-family:var(--mono);
+  font-size:.8rem;
+  padding:6px 11px;
+  border-radius:5px;
+  border:none;
+  background:transparent;
+  cursor:pointer;
+  color:var(--ink-soft);
+  font-weight:600;
+}
+.year-chip.active{background:var(--navy-900);color:var(--gold-bright);}
+
+.content{padding:30px 36px 80px;}
+.view{display:none;}
+.view.active{display:block;animation:fadein .35s ease;}
+@keyframes fadein{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+
+/* ===== Cards / sections ===== */
+.section-head{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  margin:38px 0 16px;
+  flex-wrap:wrap;
+  gap:10px;
+}
+.section-head:first-child{margin-top:0;}
+.section-head h2{
+  font-family:var(--serif);
+  font-size:1.25rem;
+  font-weight:600;
+}
+.section-head .eyebrow{
+  font-size:.68rem;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:var(--gold-dim);
+  font-weight:700;
+  display:block;
+  margin-bottom:3px;
+}
+.section-note{font-size:.8rem;color:var(--ink-soft);}
+
+.grid-kpi{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+  gap:14px;
+  margin-bottom:8px;
+}
+.kpi-card{
+  background:#fff;
+  border:1px solid var(--paper-dim);
+  border-radius:10px;
+  padding:18px 18px 16px;
+  position:relative;
+  overflow:hidden;
+}
+.kpi-card::before{
+  content:'';
+  position:absolute;
+  top:0;left:0;right:0;height:3px;
+  background:var(--navy-900);
+}
+.kpi-card.pos::before{background:var(--green);}
+.kpi-card.neg::before{background:var(--red);}
+.kpi-label{
+  font-size:.74rem;
+  color:var(--ink-soft);
+  font-weight:600;
+  margin-bottom:8px;
+  letter-spacing:.01em;
+}
+.kpi-value{
+  font-family:var(--serif);
+  font-size:1.7rem;
+  font-weight:600;
+  display:flex;
+  align-items:baseline;
+  gap:6px;
+}
+.kpi-value .unit{font-size:.95rem;color:var(--ink-soft);font-weight:400;}
+.kpi-delta{
+  font-family:var(--mono);
+  font-size:.76rem;
+  margin-top:6px;
+  font-weight:600;
+}
+.kpi-delta.pos{color:var(--green);}
+.kpi-delta.neg{color:var(--red);}
+
+.panel{
+  background:#fff;
+  border:1px solid var(--paper-dim);
+  border-radius:12px;
+  padding:22px 24px;
+  margin-bottom:22px;
+}
+.panel-title{
+  font-family:var(--serif);
+  font-size:1.05rem;
+  font-weight:600;
+  margin-bottom:14px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:8px;
+}
+
+.two-col{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;}
+@media (max-width:840px){.two-col{grid-template-columns:1fr;}}
+.chart-box{position:relative;height:300px;}
+.chart-box.tall{height:380px;}
+
+/* ===== Tables ===== */
+.table-wrap{overflow-x:auto;border-radius:8px;border:1px solid var(--paper-dim);}
+table.fin{
+  width:100%;
+  border-collapse:collapse;
+  font-size:.86rem;
+  min-width:600px;
+}
+table.fin thead th{
+  background:var(--navy-900);
+  color:var(--paper);
+  text-align:right;
+  padding:11px 14px;
+  font-weight:600;
+  font-family:var(--mono);
+  font-size:.78rem;
+  position:sticky;
+  top:0;
+}
+table.fin thead th:first-child{text-align:left;}
+table.fin tbody td{
+  padding:8px 14px;
+  text-align:right;
+  border-bottom:1px solid var(--paper-dim);
+  font-family:var(--mono);
+  font-variant-numeric:tabular-nums;
+}
+table.fin tbody td:first-child{
+  text-align:left;
+  font-family:var(--sans);
+  color:var(--ink);
+}
+table.fin tbody tr:hover td{background:#faf8f3;}
+table.fin tr.total td{font-weight:700;border-top:2px solid var(--navy-900);}
+table.fin tr.total td:first-child{color:var(--navy-900);}
+table.fin tr.subtotal td{font-weight:600;background:#faf7ef;}
+table.fin tr.indent1 td:first-child{padding-left:28px;color:var(--ink-soft);}
+table.fin tr.indent2 td:first-child{padding-left:44px;color:var(--ink-soft);font-size:.82rem;}
+table.fin tr.neg td{color:var(--red);}
+td.editable{
+  cursor:text;
+  border-radius:4px;
+  transition:background .12s;
+}
+td.editable:hover{background:#fff8e6;}
+td.editable:focus{
+  outline:2px solid var(--gold);
+  background:#fffaf0;
+}
+td.editable.dirty{background:#fff3cf;}
+
+.ratio-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
+  gap:14px;
+}
+.ratio-card{
+  background:#fff;
+  border:1px solid var(--paper-dim);
+  border-radius:10px;
+  padding:16px 18px;
+}
+.ratio-card h4{
+  font-size:.78rem;
+  text-transform:uppercase;
+  letter-spacing:.06em;
+  color:var(--gold-dim);
+  font-weight:700;
+  margin-bottom:10px;
+  padding-bottom:8px;
+  border-bottom:1px solid var(--paper-dim);
+}
+.ratio-row{
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  padding:6px 0;
+  font-size:.84rem;
+  border-bottom:1px dashed var(--paper-dim);
+  gap:10px;
+}
+.ratio-row:last-child{border-bottom:none;}
+.ratio-row .rname{color:var(--ink-soft);flex:1;}
+.ratio-row .rval{
+  font-family:var(--mono);
+  font-weight:700;
+  white-space:nowrap;
+}
+.ratio-row .rval.pos{color:var(--green);}
+.ratio-row .rval.neg{color:var(--red);}
+
+/* ===== Z-score signature panel ===== */
+.zscore-panel{
+  background:linear-gradient(135deg,var(--navy-900),var(--navy-800));
+  color:var(--paper);
+  border-radius:14px;
+  padding:30px 32px;
+  margin-bottom:26px;
+  position:relative;
+  overflow:hidden;
+}
+.zscore-panel::after{
+  content:'';
+  position:absolute;
+  right:-60px;top:-60px;
+  width:220px;height:220px;
+  border-radius:50%;
+  background:radial-gradient(circle,rgba(201,162,39,.16),transparent 70%);
+}
+.zscore-grid{
+  display:grid;
+  grid-template-columns:auto 1fr;
+  gap:36px;
+  align-items:center;
+  position:relative;
+  z-index:1;
+}
+@media (max-width:780px){.zscore-grid{grid-template-columns:1fr;}}
+.zscore-dial{
+  width:170px;
+  position:relative;
+}
+.zscore-num{
+  font-family:var(--serif);
+  font-size:2.6rem;
+  font-weight:700;
+  color:var(--gold-bright);
+}
+.zscore-label{
+  font-size:.72rem;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  color:var(--paper-dim);
+  margin-top:2px;
+}
+.zone-bar{
+  display:flex;
+  height:8px;
+  border-radius:4px;
+  overflow:hidden;
+  margin-top:14px;
+}
+.zone-bar div{height:100%;}
+.zone-marker{
+  position:relative;
+  height:14px;
+}
+.zone-marker .ptr{
+  position:absolute;
+  top:-2px;
+  width:0;height:0;
+  border-left:5px solid transparent;
+  border-right:5px solid transparent;
+  border-top:7px solid var(--gold-bright);
+  transform:translateX(-50%);
+}
+.zscore-desc{font-size:.86rem;line-height:1.6;color:var(--paper-dim);}
+.zscore-desc b{color:var(--paper);}
+.zscore-tag{
+  display:inline-block;
+  font-size:.7rem;
+  font-weight:700;
+  letter-spacing:.05em;
+  text-transform:uppercase;
+  padding:3px 10px;
+  border-radius:20px;
+  margin-bottom:8px;
+}
+.tag-safe{background:rgba(63,141,91,.22);color:#6fd693;}
+.tag-grey{background:rgba(201,162,39,.22);color:var(--gold-bright);}
+.tag-danger{background:rgba(179,74,60,.25);color:#e8897a;}
+
+/* ===== Login / drive overlay ===== */
+.modal-overlay{
+  position:fixed;inset:0;
+  background:rgba(10,18,32,.78);
+  backdrop-filter:blur(3px);
+  display:flex;align-items:center;justify-content:center;
+  z-index:1000;
+  padding:20px;
+}
+.modal-card{
+  background:var(--paper);
+  color:var(--ink);
+  border-radius:14px;
+  padding:30px;
+  max-width:420px;
+  width:100%;
+  box-shadow:0 30px 60px rgba(0,0,0,.4);
+}
+.modal-card h3{font-family:var(--serif);font-size:1.2rem;margin-bottom:10px;}
+.modal-card p{font-size:.86rem;color:var(--ink-soft);line-height:1.55;margin-bottom:18px;}
+.toast{
+  position:fixed;
+  bottom:24px;right:24px;
+  background:var(--navy-900);
+  color:var(--paper);
+  padding:13px 18px;
+  border-radius:9px;
+  font-size:.85rem;
+  border-left:3px solid var(--gold);
+  box-shadow:0 12px 30px rgba(0,0,0,.3);
+  z-index:1100;
+  max-width:320px;
+  animation:slidein .25s ease;
+}
+@keyframes slidein{from{transform:translateY(20px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+.toast.err{border-left-color:var(--red);}
+.toast.ok{border-left-color:var(--green);}
+
+.empty-state{
+  text-align:center;
+  padding:70px 20px;
+  color:var(--ink-soft);
+}
+.empty-state .ic{font-size:2.2rem;margin-bottom:14px;}
+.empty-state h3{font-family:var(--serif);color:var(--ink);font-size:1.2rem;margin-bottom:8px;}
+.empty-state p{font-size:.88rem;max-width:420px;margin:0 auto 18px;line-height:1.6;}
+
+.foot-note{
+  font-size:.74rem;
+  color:var(--ink-soft);
+  margin-top:30px;
+  padding-top:16px;
+  border-top:1px solid var(--paper-dim);
+  display:flex;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.spinner{
+  width:14px;height:14px;
+  border:2px solid rgba(255,255,255,.3);
+  border-top-color:var(--gold);
+  border-radius:50%;
+  animation:spin .7s linear infinite;
+  display:inline-block;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ============================================================
+   NUEVOS COMPONENTES: usuarios/roles, sensibilidad, diagnóstico,
+   estrategias, predicciones, alertas, historial
+   ============================================================ */
+
+.user-pill{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  background:var(--navy-800);
+  border:1px solid var(--navy-line);
+  border-radius:9px;
+  padding:10px 12px;
+  margin-top:-4px;
+}
+.role-dot{
+  width:9px;height:9px;border-radius:50%;
+  background:var(--ink-soft);
+  flex-shrink:0;
+}
+.role-dot.admin{background:var(--gold);box-shadow:0 0 6px var(--gold);}
+.role-dot.financiero{background:#5b9bd5;box-shadow:0 0 6px #5b9bd5;}
+.role-dot.consulta{background:var(--green);box-shadow:0 0 6px var(--green);}
+.user-name{font-size:.84rem;font-weight:600;color:var(--paper);}
+.user-role{font-size:.7rem;color:var(--ink-soft);}
+.btn-tiny{
+  margin-left:auto;
+  background:transparent;border:none;
+  color:var(--ink-soft);
+  cursor:pointer;
+  font-size:.95rem;
+  padding:4px 6px;
+  border-radius:5px;
+}
+.btn-tiny:hover{background:var(--navy-700);color:var(--paper);}
+
+.export-row{display:flex;gap:8px;}
+.export-row .btn{flex:1;}
+
+/* Hide elements not permitted for current role */
+[data-min-role]{ }
+.role-locked{ display:none !important; }
+.role-readonly{ opacity:.55; cursor:not-allowed !important; pointer-events:none; }
+
+/* ---------- Login modal ---------- */
+.role-select{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  margin-bottom:16px;
+}
+.role-opt{
+  text-align:left;
+  background:#fff;
+  border:1.5px solid var(--paper-dim);
+  border-radius:9px;
+  padding:10px 14px;
+  cursor:pointer;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  transition:border-color .15s,background .15s;
+}
+.role-opt strong{font-family:var(--serif);font-size:.95rem;color:var(--ink);}
+.role-opt span{font-size:.76rem;color:var(--ink-soft);}
+.role-opt.active{border-color:var(--gold);background:#fffaf0;}
+.text-input{
+  width:100%;
+  font-family:var(--sans);
+  font-size:.88rem;
+  padding:10px 12px;
+  border:1px solid var(--paper-dim);
+  border-radius:7px;
+  background:#fff;
+  color:var(--ink);
+}
+.text-input:focus{outline:2px solid var(--gold);border-color:var(--gold);}
+
+/* ---------- Sensitivity analysis ---------- */
+.sens-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+  gap:20px;
+}
+.sens-control label{
+  display:flex;
+  justify-content:space-between;
+  font-size:.82rem;
+  font-weight:600;
+  color:var(--ink);
+  margin-bottom:8px;
+}
+.sens-val{font-family:var(--mono);color:var(--gold-dim);}
+.sens-control input[type=range]{
+  width:100%;
+  accent-color:var(--gold-dim);
+  height:4px;
+}
+.sens-kpis{display:flex;flex-direction:column;gap:10px;}
+.sens-kpi-row{
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  padding:10px 0;
+  border-bottom:1px dashed var(--paper-dim);
+  font-size:.85rem;
+}
+.sens-kpi-row .sk-label{color:var(--ink-soft);}
+.sens-kpi-row .sk-val{font-family:var(--mono);font-weight:700;}
+.sens-kpi-row .sk-delta{font-family:var(--mono);font-size:.74rem;margin-left:8px;}
+.sens-kpi-row .sk-delta.pos{color:var(--green);}
+.sens-kpi-row .sk-delta.neg{color:var(--red);}
+
+/* ---------- Diagnóstico (semáforo) ---------- */
+.diag-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+  gap:16px;
+}
+.diag-card{
+  background:#fff;
+  border:1px solid var(--paper-dim);
+  border-radius:12px;
+  padding:20px;
+  border-top:4px solid var(--ink-soft);
+}
+.diag-card.semaforo-verde{border-top-color:var(--green);}
+.diag-card.semaforo-amarillo{border-top-color:var(--gold);}
+.diag-card.semaforo-rojo{border-top-color:var(--red);}
+.diag-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:10px;
+}
+.diag-head h4{font-family:var(--serif);font-size:1.02rem;}
+.diag-chip{
+  font-size:.66rem;
+  font-weight:700;
+  letter-spacing:.05em;
+  text-transform:uppercase;
+  padding:3px 9px;
+  border-radius:20px;
+}
+.semaforo-verde .diag-chip{background:var(--green-bg);color:var(--green);}
+.semaforo-amarillo .diag-chip{background:#fbf1d6;color:var(--gold-dim);}
+.semaforo-rojo .diag-chip{background:var(--red-bg);color:var(--red);}
+.diag-card p{font-size:.84rem;color:var(--ink-soft);line-height:1.55;margin-bottom:10px;}
+.diag-decision{
+  font-size:.82rem;
+  background:var(--paper-dim);
+  border-radius:7px;
+  padding:9px 11px;
+  color:var(--ink);
+}
+.diag-decision b{color:var(--navy-900);}
+
+/* ---------- Estrategias ---------- */
+.strategy-card{
+  background:#fff;
+  border:1px solid var(--paper-dim);
+  border-left:4px solid var(--gold);
+  border-radius:10px;
+  padding:18px 20px;
+  margin-bottom:14px;
+}
+.strategy-card h4{
+  font-family:var(--serif);
+  font-size:1rem;
+  margin-bottom:6px;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.strategy-priority{
+  font-size:.64rem;
+  font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:.05em;
+  padding:2px 8px;
+  border-radius:20px;
+  background:var(--paper-dim);
+  color:var(--ink-soft);
+}
+.strategy-priority.alta{background:var(--red-bg);color:var(--red);}
+.strategy-priority.media{background:#fbf1d6;color:var(--gold-dim);}
+.strategy-priority.baja{background:var(--green-bg);color:var(--green);}
+.strategy-card p{font-size:.85rem;color:var(--ink-soft);line-height:1.6;}
+.strategy-card .strategy-indicator{
+  font-family:var(--mono);
+  font-size:.74rem;
+  color:var(--ink-soft);
+  margin-top:8px;
+  padding-top:8px;
+  border-top:1px dashed var(--paper-dim);
+}
+
+/* ---------- Segmented control (horizonte predicción) ---------- */
+.seg-control{display:flex;gap:2px;background:var(--paper-dim);border-radius:7px;padding:3px;}
+.seg-control button{
+  border:none;background:transparent;
+  font-family:var(--mono);font-size:.76rem;font-weight:600;
+  padding:5px 11px;border-radius:5px;cursor:pointer;
+  color:var(--ink-soft);
+}
+.seg-control button.active{background:var(--navy-900);color:var(--gold-bright);}
+
+/* ---------- Alertas ---------- */
+.alert-card{
+  display:flex;
+  gap:14px;
+  background:#fff;
+  border:1px solid var(--paper-dim);
+  border-radius:10px;
+  padding:14px 18px;
+  margin-bottom:10px;
+  align-items:flex-start;
+}
+.alert-card.sev-alta{border-left:4px solid var(--red);}
+.alert-card.sev-media{border-left:4px solid var(--gold);}
+.alert-card.sev-baja{border-left:4px solid var(--ink-soft);}
+.alert-icon{font-size:1.1rem;flex-shrink:0;}
+.alert-body h5{font-size:.88rem;font-weight:700;margin-bottom:3px;}
+.alert-body p{font-size:.8rem;color:var(--ink-soft);line-height:1.5;}
+.alert-empty{
+  text-align:center;
+  padding:40px 20px;
+  color:var(--ink-soft);
+  background:#fff;
+  border:1px dashed var(--paper-dim);
+  border-radius:10px;
+}
+
+/* ---------- Historial table extras ---------- */
+#tblHistorial tbody td{font-size:.8rem;}
+.hist-empty{padding:30px;text-align:center;color:var(--ink-soft);}
+
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ===================== SIDEBAR ===================== -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="mark">Indi<em>cadores</em></div>
+      <div class="tag">Simulador financiero · NIIF</div>
+    </div>
+
+    <div class="user-pill" id="userPill">
+      <span class="role-dot" id="roleDot"></span>
+      <div>
+        <div class="user-name" id="userNameLabel">—</div>
+        <div class="user-role" id="userRoleLabel">Sin sesión</div>
+      </div>
+      <button class="btn-tiny" id="btnLogout" title="Cerrar sesión">⏻</button>
+    </div>
+
+    <nav class="nav-group">
+      <span class="nav-label">Estados financieros</span>
+      <button class="nav-btn active" data-view="resumen"><span class="num">00</span> Resumen ejecutivo</button>
+      <button class="nav-btn" data-view="resultados"><span class="num">01</span> Estado de Resultados</button>
+      <button class="nav-btn" data-view="balance"><span class="num">02</span> Balance General</button>
+      <button class="nav-btn" data-view="flujo"><span class="num">03</span> Flujo de Efectivo</button>
+    </nav>
+
+    <nav class="nav-group">
+      <span class="nav-label">Indicadores</span>
+      <button class="nav-btn" data-view="rentabilidad"><span class="num">04</span> Rentabilidad</button>
+      <button class="nav-btn" data-view="liquidez"><span class="num">05</span> Liquidez y Altman</button>
+      <button class="nav-btn" data-view="endeudamiento"><span class="num">06</span> Endeudamiento</button>
+      <button class="nav-btn" data-view="actividad"><span class="num">07</span> Actividad</button>
+      <button class="nav-btn" data-view="tendencias"><span class="num">08</span> Tendencias y sensibilidad</button>
+    </nav>
+
+    <nav class="nav-group">
+      <span class="nav-label">Inteligencia financiera</span>
+      <button class="nav-btn" data-view="diagnostico"><span class="num">09</span> Diagnóstico y decisiones</button>
+      <button class="nav-btn" data-view="estrategias"><span class="num">10</span> Estrategias recomendadas</button>
+      <button class="nav-btn" data-view="predicciones"><span class="num">11</span> Predicciones</button>
+      <button class="nav-btn" data-view="alertas"><span class="num">12</span> Alertas EEFF</button>
+      <button class="nav-btn" data-view="historial"><span class="num">13</span> Historial de informes</button>
+    </nav>
+
+    <div class="side-actions">
+      <div class="status-pill"><span class="status-dot" id="dataStatusDot"></span><span id="dataStatusText">Sin datos cargados</span></div>
+      <button class="btn btn-gold" id="btnUpload">⭱ Subir Excel</button>
+      <input type="file" id="fileInput" accept=".xlsx,.xls">
+      <button class="btn" id="btnLoadDemo">Cargar modelo de ejemplo</button>
+      <button class="btn" id="btnEditMode">✎ Modo edición: <span id="editModeLabel">Desactivado</span></button>
+      <button class="btn" id="btnDrive">⛁ Google Drive</button>
+      <div class="export-row">
+        <button class="btn btn-sm" id="btnPdf">⎙ PDF</button>
+        <button class="btn btn-sm" id="btnExcel">⊞ Excel</button>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="btnReset">Restablecer cambios</button>
+    </div>
+  </aside>
+
+  <!-- ===================== MAIN ===================== -->
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1 id="topTitle">Resumen ejecutivo</h1>
+        <div class="sub" id="topSub">Carga un Excel con hojas EstadoResultados, Balance, FlujoEfectivo y Ratios para comenzar</div>
+      </div>
+      <div class="year-controls" id="yearControls"></div>
+    </div>
+
+    <div class="content" id="content">
+
+      <!-- ============ EMPTY STATE (shown until data loaded) ============ -->
+      <div class="empty-state" id="emptyState">
+        <div class="ic">📊</div>
+        <h3>Aún no hay datos cargados</h3>
+        <p>Sube tu archivo Excel (con hojas EstadoResultados, Balance, FlujoEfectivo y Ratios) o carga el modelo de ejemplo para explorar el simulador.</p>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+          <button class="btn btn-gold" id="emptyUploadBtn">Subir mi Excel</button>
+          <button class="btn" id="emptyDemoBtn">Usar modelo de ejemplo</button>
+        </div>
+      </div>
+
+      <!-- ============ VIEW: RESUMEN ============ -->
+      <div class="view" id="view-resumen" style="display:none">
+        <div class="section-head">
+          <div><span class="eyebrow">Año seleccionado</span><h2>Panorama financiero</h2></div>
+          <div class="section-note">Cifras en COP Miles · Fuente: Estados financieros NIIF</div>
+        </div>
+        <div class="grid-kpi" id="kpiGrid"></div>
+
+        <div class="zscore-panel">
+          <div class="zscore-grid">
+            <div class="zscore-dial">
+              <div class="zscore-num" id="zscoreVal">–</div>
+              <div class="zscore-label">Altman Z-Score</div>
+              <div class="zone-bar">
+                <div style="flex:1.8;background:#b34a3c"></div>
+                <div style="flex:1.2;background:#c9a227"></div>
+                <div style="flex:3;background:#3f8d5b"></div>
+              </div>
+              <div class="zone-marker"><div class="ptr" id="zscorePtr" style="left:0%"></div></div>
+            </div>
+            <div>
+              <span class="zscore-tag tag-grey" id="zscoreTag">SIN DATOS</span>
+              <div class="zscore-desc" id="zscoreDesc">El modelo de Altman estima la probabilidad de dificultades financieras combinando liquidez, rentabilidad acumulada, rendimiento operativo, apalancamiento y rotación de activos.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="panel">
+            <div class="panel-title">Evolución de ingresos y utilidad neta</div>
+            <div class="chart-box"><canvas id="chartResumenIngresos"></canvas></div>
+          </div>
+          <div class="panel">
+            <div class="panel-title">Composición del activo</div>
+            <div class="chart-box"><canvas id="chartResumenActivo"></canvas></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">Margenes clave por año</div>
+          <div class="chart-box"><canvas id="chartResumenMargenes"></canvas></div>
+        </div>
+      </div>
+
+      <!-- ============ VIEW: ESTADO DE RESULTADOS ============ -->
+      <div class="view" id="view-resultados" style="display:none">
+        <div class="section-head">
+          <div><span class="eyebrow">P&amp;G</span><h2>Estado de Resultados</h2></div>
+          <div class="section-note">Haz doble clic en una celda para editarla</div>
+        </div>
+        <div class="table-wrap"><table class="fin" id="tblResultados"></table></div>
+
+        <div class="section-head"><div><h2>Tendencia de utilidad</h2></div></div>
+        <div class="panel"><div class="chart-box tall"><canvas id="chartResultados"></canvas></div></div>
+      </div>
+
+      <!-- ============ VIEW: BALANCE ============ -->
+      <div class="view" id="view-balance" style="display:none">
+        <div class="section-head">
+          <div><span class="eyebrow">Posición financiera</span><h2>Balance General</h2></div>
+          <div class="section-note">Haz doble clic en una celda para editarla</div>
+        </div>
+        <div class="table-wrap"><table class="fin" id="tblBalance"></table></div>
+
+        <div class="section-head"><div><h2>Estructura de activos y pasivos</h2></div></div>
+        <div class="two-col">
+          <div class="panel"><div class="panel-title">Activos vs Pasivos + Patrimonio</div><div class="chart-box"><canvas id="chartBalance1"></canvas></div></div>
+          <div class="panel"><div class="panel-title">Capital de trabajo</div><div class="chart-box"><canvas id="chartBalance2"></canvas></div></div>
+        </div>
+      </div>
+
+      <!-- ============ VIEW: FLUJO ============ -->
+      <div class="view" id="view-flujo" style="display:none">
+        <div class="section-head">
+          <div><span class="eyebrow">Caja</span><h2>Estado de Flujo de Efectivo</h2></div>
+          <div class="section-note">Haz doble clic en una celda para editarla</div>
+        </div>
+        <div class="table-wrap"><table class="fin" id="tblFlujo"></table></div>
+
+        <div class="section-head"><div><h2>Flujo por actividad</h2></div></div>
+        <div class="panel"><div class="chart-box tall"><canvas id="chartFlujo"></canvas></div></div>
+      </div>
+
+      <!-- ============ VIEW: RENTABILIDAD ============ -->
+      <div class="view" id="view-rentabilidad" style="display:none">
+        <div class="section-head">
+          <div><span class="eyebrow">Indicadores</span><h2>Rentabilidad</h2></div>
+          <div class="section-note">ROA, ROE, márgenes y rendimiento operativo</div>
+        </div>
+        <div class="panel"><div class="chart-box tall"><canvas id="chartRentabilidad"></canvas></div></div>
+        <div class="ratio-grid" id="gridRentabilidad"></div>
+      </div>
+
+      <!-- ============ VIEW: LIQUIDEZ ============ -->
+      <div class="view" id="view-liquidez" style="display:none">
+        <div class="section-head">
+          <div><span class="eyebrow">Indicadores</span><h2>Liquidez y solvencia</h2></div>
+          <div class="section-note">Razón corriente, prueba ácida y modelo Altman</div>
+        </div>
+        <div class="panel"><div class="chart-box tall"><canvas id="chartLiquidez"></canvas></div></div>
+        <div class="ratio-grid" id="gridLiquidez"></div>
+      </div>
+
+      <!-- ============ VIEW: ENDEUDAMIENTO ============ -->
+      <div class="view" id="view-endeudamiento" style="display:none">
+        <div class="section-head">
+          <div><span class="eyebrow">Indicadores</span><h2>Endeudamiento y apalancamiento</h2></div>
+          <div class="section-note">Estructura de deuda y cobertura</div>
+        </div>
+        <div class="panel"><div class="chart-box tall"><canvas id="chartEndeudamiento"></canvas></div></div>
+        <div class="ratio-grid" id="gridEndeudamiento"></div>
+      </div>
+
+      <!-- ============ VIEW: ACTIVIDAD ============ -->
+      <div class="view" id="view-actividad" style="display:none">
+        <div class="section-head">
+          <div><span class="eyebrow">Indicadores</span><h2>Actividad y rotación</h2></div>
+          <div class="section-note">Eficiencia en el uso de activos y capital de trabajo</div>
+        </div>
+        <div class="panel"><div class="chart-box tall"><canvas id="chartActividad"></canvas></div></div>
+        <div class="ratio-grid" id="gridActividad"></div>
+      </div>
+
+      <!-- ============ VIEW: TENDENCIAS + SENSIBILIDAD ============ -->
+      <div class="view" id="view-tendencias" style="display:none">
+        <div class="section-head">
+          <div><span class="eyebrow">Indicadores</span><h2>Tendencias interanuales</h2></div>
+          <div class="section-note">Variación porcentual año contra año de las principales partidas</div>
+        </div>
+        <div class="ratio-grid" id="gridTendencias"></div>
+
+        <div class="section-head">
+          <div><span class="eyebrow">Simulación what-if</span><h2>Análisis de sensibilidad</h2></div>
+          <div class="section-note">Ajusta los supuestos y observa el impacto automático en utilidad e indicadores clave</div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">Supuestos del escenario · año base <span data-year-slot>—</span></div>
+          <div class="sens-grid">
+            <div class="sens-control">
+              <label>Variación en ingresos <span class="sens-val" id="sensIngresosVal">0%</span></label>
+              <input type="range" id="sensIngresos" min="-50" max="50" value="0" step="1">
+            </div>
+            <div class="sens-control">
+              <label>Variación en costo de ventas <span class="sens-val" id="sensCostosVal">0%</span></label>
+              <input type="range" id="sensCostos" min="-50" max="50" value="0" step="1">
+            </div>
+            <div class="sens-control">
+              <label>Variación en gastos operativos <span class="sens-val" id="sensGastosVal">0%</span></label>
+              <input type="range" id="sensGastos" min="-50" max="50" value="0" step="1">
+            </div>
+            <div class="sens-control">
+              <label>Variación en pasivos financieros <span class="sens-val" id="sensDeudaVal">0%</span></label>
+              <input type="range" id="sensDeuda" min="-50" max="50" value="0" step="1">
+            </div>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="btnSensReset" style="margin-top:10px">Restablecer supuestos</button>
+        </div>
+
+        <div class="two-col">
+          <div class="panel">
+            <div class="panel-title">Impacto en utilidad</div>
+            <div class="chart-box"><canvas id="chartSensitivity"></canvas></div>
+          </div>
+          <div class="panel">
+            <div class="panel-title">Indicadores resultantes del escenario</div>
+            <div id="sensKpis" class="sens-kpis"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ VIEW: DIAGNÓSTICO Y DECISIONES ============ -->
+      <div class="view" id="view-diagnostico" style="display:none">
+        <div class="section-head">
+          <div><span class="eyebrow">Inteligencia financiera</span><h2>Diagnóstico de indicadores</h2></div>
+          <div class="section-note">Semáforo por categoría con la decisión sugerida para cada una</div>
+        </div>
+        <div class="diag-grid" id="diagGrid"></div>
+      </div>
+
+      <!-- ============ VIEW: ESTRATEGIAS ============ -->
+      <div class="view" id="view-estrategias" style="display:none">
+        <div class="section-head">
+          <div><span class="eyebrow">Inteligencia financiera</span><h2>Estrategias recomendadas</h2></div>
+          <div class="section-note">Generadas automáticamente a partir de los indicadores del año seleccionado</div>
+        </div>
+        <button class="btn btn-gold" id="btnGenStrategies" style="margin-bottom:20px">⟳ Generar estrategias</button>
+        <div id="strategiesList"></div>
+      </div>
+
+      <!-- ============ VIEW: PREDICCIONES ============ -->
+      <div class="view" id="view-predicciones" style="display:none">
+        <div class="section-head">
+          <div><span class="eyebrow">Inteligencia financiera</span><h2>Predicciones</h2></div>
+          <div class="section-note">Proyección por regresión lineal sobre el histórico cargado</div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">
+            Horizonte de proyección
+            <div class="seg-control" id="horizonControl">
+              <button data-h="1" class="active">1 año</button>
+              <button data-h="2">2 años</button>
+              <button data-h="3">3 años</button>
+            </div>
+          </div>
+          <div class="chart-box tall"><canvas id="chartPredicciones"></canvas></div>
+        </div>
+        <div class="table-wrap"><table class="fin" id="tblPredicciones"></table></div>
+        <div class="section-note" style="margin-top:10px">La regresión lineal asume continuidad de la tendencia histórica; no contempla eventos extraordinarios. Útil como referencia, no como certeza.</div>
+      </div>
+
+      <!-- ============ VIEW: ALERTAS ============ -->
+      <div class="view" id="view-alertas" style="display:none">
+        <div class="section-head">
+          <div><span class="eyebrow">Control de calidad</span><h2>Alertas e inconsistencias en los EEFF</h2></div>
+          <div class="section-note">Validaciones automáticas sobre el balance, resultados y flujo de efectivo</div>
+        </div>
+        <button class="btn btn-gold" id="btnRunChecks" style="margin-bottom:18px">⟳ Ejecutar validación</button>
+        <div id="alertsList"></div>
+
+        <div class="panel" id="alertEmailPanel" style="margin-top:24px">
+          <div class="panel-title">Enviar alertas por correo</div>
+          <p class="section-note" style="margin-bottom:12px">Envía un resumen de las inconsistencias detectadas a un correo, usando tu sesión de Google.</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <input type="email" id="alertEmailTo" placeholder="correo@destino.com" class="text-input">
+            <button class="btn btn-gold" id="btnSendAlertEmail">✉ Enviar alertas por Gmail</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ VIEW: HISTORIAL ============ -->
+      <div class="view" id="view-historial" style="display:none">
+        <div class="section-head">
+          <div><span class="eyebrow">Trazabilidad</span><h2>Historial de informes generados</h2></div>
+          <div class="section-note">Registro local de reportes PDF/Excel exportados en esta sesión y guardados en Drive</div>
+        </div>
+        <div class="table-wrap"><table class="fin" id="tblHistorial">
+          <thead><tr><th style="text-align:left">Fecha</th><th style="text-align:left">Tipo</th><th style="text-align:left">Año</th><th style="text-align:left">Usuario</th><th style="text-align:left">Destino</th></tr></thead>
+          <tbody id="historialBody"></tbody>
+        </table></div>
+      </div>
+
+      <div class="foot-note">
+        <span id="footSource">Sin archivo cargado</span>
+        <span>Simulador construido para uso académico y profesional · Dr. Deivi David Fuentes Doria</span>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ===================== LOGIN MODAL ===================== -->
+<div class="modal-overlay" id="loginModal" style="display:flex">
+  <div class="modal-card">
+    <h3>Acceso al simulador</h3>
+    <p>Selecciona tu rol e ingresa la contraseña asignada. Esto controla qué acciones puedes realizar dentro del simulador.</p>
+    <div class="role-select" id="roleSelect">
+      <button class="role-opt active" data-role="admin">
+        <strong>Administrador</strong><span>Acceso total: usuarios, edición, exportación, Drive y correo</span>
+      </button>
+      <button class="role-opt" data-role="financiero">
+        <strong>Financiero</strong><span>Edición de datos, análisis y exportación de reportes</span>
+      </button>
+      <button class="role-opt" data-role="consulta">
+        <strong>Consulta</strong><span>Solo lectura: estados, indicadores y reportes ya generados</span>
+      </button>
+    </div>
+    <input type="text" id="loginName" placeholder="Tu nombre (opcional)" class="text-input" style="margin-bottom:10px">
+    <input type="password" id="loginPass" placeholder="Contraseña del rol" class="text-input" style="margin-bottom:6px">
+    <div class="section-note" id="loginError" style="color:var(--red);min-height:16px;margin-bottom:8px"></div>
+    <button class="btn btn-gold" id="btnLoginSubmit" style="width:100%">Ingresar</button>
+  </div>
+</div>
+
+<!-- ===================== DRIVE MODAL ===================== -->
+<div class="modal-overlay" id="driveModal" style="display:none">
+  <div class="modal-card">
+    <h3 id="driveModalTitle">Conectar con Google Drive</h3>
+    <p id="driveModalDesc">Guarda tus sesiones (datos del Excel + ediciones) como JSON en tu Drive, o carga una sesión guardada previamente. También puedes exportar el reporte PDF directo a tu carpeta de Drive. Esta misma sesión de Google habilita el envío de alertas por Gmail.</p>
+    <div id="driveSignedOut" style="display:flex;flex-direction:column;gap:10px">
+      <button class="btn btn-gold" id="btnDriveSignIn">Iniciar sesión con Google</button>
+      <button class="btn btn-ghost" id="btnDriveCancel">Cancelar</button>
+    </div>
+    <div id="driveSignedIn" style="display:none;flex-direction:column;gap:10px">
+      <div class="status-pill" style="color:var(--ink-soft)"><span class="status-dot ok"></span><span id="driveUserLabel">Conectado</span></div>
+      <button class="btn btn-gold" id="btnDriveSave">Guardar sesión actual en Drive</button>
+      <button class="btn" id="btnDriveLoad">Cargar última sesión guardada</button>
+      <button class="btn btn-ghost btn-sm" id="btnDriveSignOut">Cerrar sesión</button>
+      <button class="btn btn-ghost" id="btnDriveCancel2">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastContainer"></div>
+
+
+<script>
+
+/* ============================================================
+   SIMULADOR DE INDICADORES FINANCIEROS
+   Estado global, utilidades, carga de datos
+   ============================================================ */
+
+const APP = {
+  years: [],
+  currentYearIdx: 0, // index within years array (0 = most recent)
+  data: null,        // {resultados:{label:[vals by year]}, balance:{...}, flujo:{...}, ratios:{cat:{label:[vals]}}, altman:{...}}
+  rowMeta: { resultados: {}, balance: {}, flujo: {} }, // label -> {indent, total, subtotal, neg}
+  dirty: false,
+  sourceName: 'Sin archivo cargado',
+  driveToken: null,
+  driveUser: null,
+  charts: {}
+};
+
+const fmtMoney = (v, opts={}) => {
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  const neg = v < 0;
+  const abs = Math.abs(v);
+  let s = abs.toLocaleString('es-CO', { maximumFractionDigits: 0 });
+  return neg ? `(${s})` : s;
+};
+const fmtPct = (v) => {
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  return (v*100).toLocaleString('es-CO', {maximumFractionDigits:1, minimumFractionDigits:1}) + '%';
+};
+const fmtNum = (v, dec=2) => {
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  return v.toLocaleString('es-CO', {maximumFractionDigits:dec, minimumFractionDigits:dec});
+};
+const fmtX = (v) => {
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  return v.toLocaleString('es-CO', {maximumFractionDigits:2}) + 'x';
+};
+
+function toast(msg, type='') {
+  const c = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = 'toast' + (type ? ' '+type : '');
+  el.textContent = msg;
+  c.appendChild(el);
+  setTimeout(()=>{ el.style.opacity='0'; el.style.transition='opacity .3s'; setTimeout(()=>el.remove(),300); }, 3400);
+}
+
+function deepClone(o){ return JSON.parse(JSON.stringify(o)); }
+
+/* ---------- Row metadata (indent / total / subtotal styling) ---------- */
+const META_RESULTADOS = {
+  'Total Ingreso Operativo': {cls:'total'},
+  'Ingresos netos por ventas': {cls:'indent1'},
+  'Costo de mercancías vendidas': {cls:'indent1 neg'},
+  'Utilidad bruta': {cls:'subtotal'},
+  'Gastos de venta y distribución': {cls:'indent1 neg'},
+  'Gastos administrativos': {cls:'indent1 neg'},
+  'Otros resultados operativos netos': {cls:'indent1'},
+  'Ganancia operativa (EBIT)': {cls:'subtotal'},
+  'EBITDA': {cls:'subtotal'},
+  'Resultado financiero': {cls:'indent1'},
+  'Ingresos financieros': {cls:'indent2'},
+  'Gastos financieros': {cls:'indent2 neg'},
+  'Otros resultados no operativos netos': {cls:'indent1'},
+  'Ganancias antes de impuestos': {cls:'subtotal'},
+  'Impuesto a la renta': {cls:'indent1 neg'},
+  'Ganancia (Pérdida) Neta': {cls:'total'}
+};
+const META_BALANCE = {
+  'Activos Totales': {cls:'total'},
+  'Activos no corrientes': {cls:'subtotal'},
+  'Propiedad, planta y equipo': {cls:'indent1'},
+  'Activos intangibles y valor llave': {cls:'indent1'},
+  'Activos Corrientes': {cls:'subtotal'},
+  'Inventarios': {cls:'indent1'},
+  'Comerciales y otras cuentas a cobrar': {cls:'indent1'},
+  'Efectivo o Equivalentes': {cls:'indent1'},
+  'Total de patrimonio y pasivos': {cls:'total'},
+  'Total de patrimonio': {cls:'subtotal'},
+  'Capital Suscrito': {cls:'indent1'},
+  'Otras reservas': {cls:'indent1'},
+  'Resultados acumulados': {cls:'indent1'},
+  'Pasivos Totales': {cls:'subtotal'},
+  'Pasivos no corrientes': {cls:'indent1'},
+  'Créditos y préstamos no corrientes': {cls:'indent2'},
+  'Pasivos Corrientes': {cls:'indent1'},
+  'Créditos y préstamos corrientes': {cls:'indent2'},
+  'Comerciales y otras cuentas a pagar': {cls:'indent2'},
+  'Pasivos corrientes por impuesto a la renta': {cls:'indent2'}
+};
+const META_FLUJO = {
+  'Flujo neto de efectivo actividades de explotación': {cls:'subtotal'},
+  'Utilidad Neta': {cls:'indent1'},
+  'Efectivo generado por las operaciones': {cls:'indent1'},
+  'Flujo neto de efectivo actividades de inversión': {cls:'subtotal'},
+  'Compra de propiedades, planta y equipo': {cls:'indent1'},
+  'Flujo neto de efectivo actividades de financiación': {cls:'subtotal'},
+  'Reembolso de préstamos': {cls:'indent1'},
+  'Pagos de obligaciones de arrendamiento financiero': {cls:'indent1'},
+  'Dividendos pagados': {cls:'indent1'},
+  'Aumento (disminución) neto en efectivo': {cls:'total'},
+  'Efectivo al inicio del período': {cls:'indent1'},
+  'Efectivo al final del período': {cls:'total'},
+  'CAPEX': {cls:'indent1'}
+};
+
+/* ---------- Demo data (embedded, extracted from sample workbook) ---------- */
+const DEMO_DATA = {"years": ["2022", "2021", "2020", "2019", "2018"], "resultados": {"Total Ingreso Operativo": [507137.43, 379827.06, 285157.23, 406890.51, 411273.45], "Ingresos netos por ventas": [506486.84, 375207.18, 279589.08, 404880.77, 409530.88], "Costo de mercancías vendidas": [-284096.72, -219058.35, -169623.3, -236566.7, -243499.65], "Utilidad bruta": [222390.12, 156148.84, 109965.79, 168314.07, 166031.24], "Gastos de venta y distribución": [-135562.19, -105435.22, -95472.64, -117943.72, -108197.04], "Gastos administrativos": [-47036.08, -33725.23, -27873.87, -38750.77, -31056.26], "Otros resultados operativos netos": [-1946.6, 735.05, 2229.62, 247.61, -370.46], "Ganancia operativa (EBIT)": [37845.25, 17723.43, -11151.11, 11867.18, 26407.48], "EBITDA": [74294.14, 51530.46, 0, 50915.57, 33594.57], "Resultado financiero": [-14616.6, -11716.71, -11016.8, -12006.19, -3671.36], "Ingresos financieros": [217.58, 372.1, 715.77, 113.83, 67.4], "Gastos financieros": [-14834.18, -12088.81, -11732.56, -12120.01, -3738.77], "Otros resultados no operativos netos": [-5623.24, -1646.12, 604.7, -335.47, 0], "Ganancias antes de impuestos": [17605.42, 4360.61, -21563.2, -474.48, 22736.11], "Impuesto a la renta": [-11132.88, -4275.97, 5068.92, 0, -11478.16], "Ganancia (Pérdida) Neta": [6472.54, 84.64, -16494.29, -474.48, 11257.95]}, "balance": {"Activos Totales": [351321.71, 309237.98, 269569.31, 293343.46, 241692.15], "Activos no corrientes": [138033.77, 145493.98, 123420.28, 123954.05, 72005.9], "Propiedad, planta y equipo": [130402.68, 136441.98, 115405.7, 62805.3, 65767.65], "Activos intangibles y valor llave": [7305.21, 8994.72, 8014.58, 7900.57, 6159.2], "Activos Corrientes": [213287.93, 163743.99, 146149.02, 169389.41, 169686.25], "Inventarios": [103226.22, 65204.72, 56441.11, 78180.52, 97687.88], "Comerciales y otras cuentas a cobrar": [68316.63, 45068.03, 27393.91, 52688.71, 66670.08], "Efectivo o Equivalentes": [39991.3, 52885.5, 61549.41, 38520.18, 5328.29], "Total de patrimonio y pasivos": [351321.71, 309237.98, 269569.31, 293343.46, 241692.15], "Total de patrimonio": [85547.49, 85976.14, 91085.23, 112542.56, 119459], "Capital Suscrito": [100, 100, 100, 100, 100], "Otras reservas": [30640.7, 53667.28, 109473.85, 64322.24, 59766.8], "Resultados acumulados": [54598.12, 32000.19, -18697.29, 47911.65, 59383.53], "Pasivos Totales": [265774.22, 223261.84, 178484.08, 180800.9, 122233.15], "Pasivos no corrientes": [73405.71, 80904.9, 64922.29, 71185.42, 10009.59], "Créditos y préstamos no corrientes": [6934.9, 10233.04, 20000, 20000, 0], "Pasivos Corrientes": [192368.51, 142356.94, 113561.79, 109615.49, 112223.56], "Créditos y préstamos corrientes": [9232.36, 18567.1, 19182.36, 10058.86, 0], "Comerciales y otras cuentas a pagar": [106063.91, 62628.19, 41841.55, 54420.39, 79317.29], "Pasivos corrientes por impuesto a la renta": [32596.22, 19516.78, 18033.26, 23305.68, 24990.89]}, "flujo": {"Flujo neto de efectivo actividades de explotación": [41934.72, 49782.8, 56277.6, 50536.32, 17434.01], "Utilidad Neta": [6472.54, 84.64, -16494.29, -474.48, 11257.95], "Efectivo generado por las operaciones": [46511.68, 50247.97, 41103.87, 45990.67, 7371.01], "Flujo neto de efectivo actividades de inversión": [-10723.96, -10715.49, -2806.09, -8203.9, -17610.65], "Compra de propiedades, planta y equipo": [-10638.49, -10844.14, -2409.95, -6126.83, -16104], "Flujo neto de efectivo actividades de financiación": [-44104.97, -47731.22, -30442.29, -9140.53, 0], "Reembolso de préstamos": [-14641.11, -9464.47, 0, 0, 0], "Pagos de obligaciones de arrendamiento financiero": [-31472.09, -31742.3, -31934.39, -32438.02, 0], "Dividendos pagados": [0, -5583, -5423, -6702.51, 0], "Aumento (disminución) neto en efectivo": [-12894.2, -8663.9, 23029.22, 33191.9, -176.64], "Efectivo al inicio del período": [52885.5, 0, 38520.18, 5328.29, 5504.92], "Efectivo al final del período": [39991.3, 0, 61549.41, 38520.18, 5328.29], "CAPEX": [10773.96, 11979.75, 2806.09, 8203.9, 18071.79]}, "ratios": {"rentabilidad": {"ROA (Ganancia Neta/Activos Totales)": [0.018423, 0.0002737, -0.061188, -0.0016175, 0.04658], "ROE (Ganancia Neta/Patrimonio)": [0.07566, 0.0009845, -0.181086, -0.004216, 0.094241], "Rendimiento sobre Capital Empleado": [0.238091, 0.106204, -0.071478, 0.064591, 0.203968], "Margen Neto": [0.012763, 0.0002228, -0.057843, -0.0011661, 0.027373], "Margen de Ganancia Bruta": [0.439084, 0.416167, 0.393312, 0.415713, 0.405418], "Margen Operacional": [0.074721, 0.047236, -0.039884, 0.02931, 0.064482], "Margen EBITDA": [0.146685, 0.137339, 0, 0.125754, 0.082032], "ROA Operativo (EBIT/Activos)": [0.107722, 0.057313, -0.041366, 0.040455, 0.109261]}, "liquidez": {"Razón de Liquidez": [1.108747, 1.150235, 1.286956, 1.545305, 1.512038], "Prueba Ácida": [0.57214, 0.692199, 0.789948, 0.83208, 0.641562], "Razón de Efectivo": [0.207889, 0.371499, 0.54199, 0.351412, 0.047479], "Relación Flujo de Caja Operativo/Ventas": [0.082795, 0.132681, 0.201287, 0.124818, 0.042571], "Capital de Trabajo": [20919.42, 21387.05, 32587.23, 59773.92, 57462.69]}, "endeudamiento": {"Relación Deuda/Activos Totales": [0.046018, 0.093133, 0.145352, 0.10247, 0], "Relación Deuda/Capital": [0.188986, 0.334978, 0.430172, 0.267089, 0], "Relación Deuda Largo Plazo/Capital Empleado": [0.043629, 0.061319, 0.128199, 0.108857, 0], "Relación Deuda/EBITDA": [0.217612, 0.558895, null, 0.590367, 0], "Relación Activos/Patrimonio": [4.106745, 3.596788, 2.959528, 2.606511, 2.023223], "Cobertura de la Deuda": [2.59, 1.73, 1.44, 1.68, null]}, "actividad": {"Rotación de Inventario": [2.752176, 3.359547, 3.005315, 3.025903, 2.492629], "Rotación de Cuentas por Cobrar": [7.378618, 8.314783, 10.206249, 7.684393, 6.142649], "Rotación del Activo Corriente": [2.374662, 2.291426, 1.913041, 2.390237, 2.413459], "Rotación del Activo No Corriente": [3.669297, 2.57885, 2.265341, 3.266378, 5.687463], "Rotación de Activos": [1.441661, 1.213328, 1.03717, 1.380228, 1.694432], "Rotación de Cuentas por Pagar": [4.402351, 5.991027, 6.682092, 7.439873, 5.163198], "Rotación del Capital de Trabajo": [24.211323, 17.543662, 8.579713, 6.773536, 7.126901]}, "tendencias": {"Tendencia de Ingresos Netos": [0.349886, 0.341995, -0.309453, -0.011355, null], "Tendencia de Ingresos Operacionales": [0.358911, 0.350804, -0.311517, -0.010536, null], "Tendencia de Utilidad Bruta": [0.424219, 0.419977, -0.346663, 0.013749, null], "Tendencia del EBITDA": [0.441752, null, null, 0.515589, null], "Tendencia de Utilidad Operacional": [1.135323, -2.589387, -1.93966, -0.550613, null], "Tendencia de Utilidad Neta": [75.471408, -1.005131, 33.762877, -1.042146, null], "Tendencia de Cuentas por Cobrar": [0.521153, 0.647275, -0.48008, -0.20971, null], "Tendencia del Inventario": [0.58311, 0.15527, -0.278067, -0.199691, null], "Tendencia de Activos Totales": [0.136088, 0.147156, -0.081045, 0.213707, null]}}, "altman": {"Razón de Liquidez": [1.108747, 1.150235, 1.286956, 1.545305, 1.512038], "Valor Contable (Patrimonio-Intangibles)": [78242.28, 76981.42, 83070.65, 104641.99, 113299.8], "Capital de Trabajo": [20919.42, 21387.05, 32587.23, 59773.92, 57462.69], "Capital Empleado": [158953.2, 166881.04, 156007.52, 183727.98, 129468.59]}};
+
+function loadDemoData() {
+  APP.data = deepClone(DEMO_DATA);
+  APP.years = APP.data.years.slice();
+  APP.currentYearIdx = 0;
+  APP.dirty = false;
+  APP.sourceName = 'Modelo de ejemplo (Supersociedades NIIF 2018–2022)';
+  afterDataLoaded();
+}
+
+function afterDataLoaded() {
+  document.getElementById('emptyState').style.display = 'none';
+  document.querySelectorAll('.view').forEach(v=>v.style.display='');
+  document.getElementById('view-resumen').classList.add('active');
+  document.getElementById('view-resumen').style.display='block';
+  document.querySelectorAll('.view:not(#view-resumen)').forEach(v=>v.style.display='none');
+
+  document.getElementById('dataStatusDot').classList.add('ok');
+  document.getElementById('dataStatusText').textContent = 'Datos cargados';
+  document.getElementById('footSource').textContent = 'Fuente: ' + APP.sourceName;
+
+  buildYearControls();
+  renderAll();
+}
+
+function buildYearControls(){
+  const wrap = document.getElementById('yearControls');
+  wrap.innerHTML = '';
+  APP.years.forEach((y, idx) => {
+    const b = document.createElement('button');
+    b.className = 'year-chip' + (idx===APP.currentYearIdx ? ' active' : '');
+    b.textContent = y;
+    b.onclick = () => { APP.currentYearIdx = idx; buildYearControls(); renderAll(); };
+    wrap.appendChild(b);
+  });
+}
+/* ============================================================
+   PARSER DE EXCEL (SheetJS) — lee EstadoResultados, Balance,
+   FlujoEfectivo y Ratios desde el archivo subido por el usuario
+   ============================================================ */
+
+function parseWorkbookFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const wb = XLSX.read(e.target.result, { type: 'array' });
+        resolve(wb);
+      } catch (err) { reject(err); }
+    };
+    reader.onerror = reject;
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+function sheetToRows(ws) {
+  return XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
+}
+
+// Detect year columns from a header row: any cell that looks like a 4-digit year
+function detectYearCols(headerRow) {
+  const cols = [];
+  headerRow.forEach((cell, idx) => {
+    if (idx === 0) return;
+    const n = parseInt(cell);
+    if (!isNaN(n) && n > 1900 && n < 2100 && String(cell).trim().length === 4) {
+      cols.push({ idx, year: String(n) });
+    }
+  });
+  return cols;
+}
+
+function extractStatement(rows) {
+  if (!rows.length) return { years: [], data: {} };
+  // find header row: first row with >=1 year-like columns
+  let headerRowIdx = 0;
+  let yearCols = [];
+  for (let i = 0; i < Math.min(rows.length, 5); i++) {
+    const yc = detectYearCols(rows[i]);
+    if (yc.length >= 1) { headerRowIdx = i; yearCols = yc; break; }
+  }
+  if (!yearCols.length) return { years: [], data: {} };
+
+  const data = {};
+  for (let r = headerRowIdx + 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row || row[0] === null || row[0] === undefined || String(row[0]).trim() === '') continue;
+    const label = String(row[0]).trim();
+    // stop at known metadata rows
+    if (/^(Tipo de Estado|Fecha inicial|Fecha final|Unidades originales|Auditado|Fuente|La redistribuci|Derechos autorales)/i.test(label)) break;
+    const vals = yearCols.map(yc => {
+      const v = row[yc.idx];
+      if (v === null || v === undefined || v === '') return null;
+      const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[^\d.\-eE]/g, ''));
+      return isNaN(n) ? null : n;
+    });
+    if (vals.every(v => v === null)) continue;
+    data[label] = vals;
+  }
+  return { years: yearCols.map(yc => yc.year), data };
+}
+
+function extractRatios(rows) {
+  // Ratios sheet has multiple loosely-grouped blocks; we just grab every labeled row
+  // and bucket them heuristically by keyword into categories matching our UI tabs.
+  if (!rows.length) return { years: [], buckets: {} };
+  let headerRowIdx = 0, yearCols = [];
+  for (let i = 0; i < Math.min(rows.length, 5); i++) {
+    const yc = detectYearCols(rows[i]);
+    if (yc.length >= 1) { headerRowIdx = i; yearCols = yc; break; }
+  }
+  if (!yearCols.length) return { years: [], buckets: {} };
+
+  const buckets = { rentabilidad: {}, liquidez: {}, endeudamiento: {}, actividad: {}, tendencias: {}, otros: {} };
+
+  const parseCell = (v) => {
+    if (v === null || v === undefined || v === '') return null;
+    if (typeof v === 'number') return v;
+    const s = String(v).trim();
+    if (/x$/i.test(s)) { const n = parseFloat(s); return isNaN(n) ? null : n; }
+    const n = parseFloat(s.replace(/[^\d.\-eE]/g, ''));
+    return isNaN(n) ? null : n;
+  };
+
+  for (let r = headerRowIdx + 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row || row[0] === null || row[0] === undefined || String(row[0]).trim() === '') continue;
+    const label = String(row[0]).trim();
+    if (/^Modelo Z-Score/i.test(label)) continue; // section header
+    const vals = yearCols.map(yc => parseCell(row[yc.idx]));
+    if (vals.every(v => v === null)) continue;
+
+    const low = label.toLowerCase();
+    let bucket = 'otros';
+    if (/tendencia/.test(low)) bucket = 'tendencias';
+    else if (/rotaci[oó]n/.test(low)) bucket = 'actividad';
+    else if (/deuda|apalanc|capital empleado|relaci[oó]n activos\/patrimonio|cobertura/.test(low)) bucket = 'endeudamiento';
+    else if (/liquidez|prueba [aá]cida|efectivo|capital de trabajo|flujo de caja/.test(low)) bucket = 'liquidez';
+    else if (/roa|roe|margen|rendimiento/.test(low)) bucket = 'rentabilidad';
+
+    // avoid duplicate label collisions across the messy sheet (keep first occurrence)
+    if (!buckets[bucket][label]) buckets[bucket][label] = vals;
+  }
+  return { years: yearCols.map(yc => yc.year), buckets };
+}
+
+async function handleExcelUpload(file) {
+  try {
+    toast('Leyendo archivo Excel…');
+    const wb = await parseWorkbookFile(file);
+    const names = wb.SheetNames;
+    const find = (pattern) => names.find(n => pattern.test(n));
+
+    const shResultados = find(/estado.?resultado/i);
+    const shBalance = find(/balance/i);
+    const shFlujo = find(/flujo/i);
+    const shRatios = find(/ratio/i);
+
+    if (!shResultados && !shBalance && !shFlujo) {
+      toast('No se reconoció ninguna hoja esperada (EstadoResultados, Balance, FlujoEfectivo)', 'err');
+      return;
+    }
+
+    let years = [];
+    const newData = { resultados:{}, balance:{}, flujo:{}, ratios:{rentabilidad:{},liquidez:{},endeudamiento:{},actividad:{},tendencias:{}}, altman:{} };
+
+    if (shResultados) {
+      const res = extractStatement(sheetToRows(wb.Sheets[shResultados]));
+      if (res.years.length) years = res.years;
+      newData.resultados = res.data;
+    }
+    if (shBalance) {
+      const res = extractStatement(sheetToRows(wb.Sheets[shBalance]));
+      if (!years.length) years = res.years;
+      newData.balance = res.data;
+    }
+    if (shFlujo) {
+      const res = extractStatement(sheetToRows(wb.Sheets[shFlujo]));
+      if (!years.length) years = res.years;
+      newData.flujo = res.data;
+    }
+    if (shRatios) {
+      const res = extractRatios(sheetToRows(wb.Sheets[shRatios]));
+      if (!years.length) years = res.years;
+      Object.assign(newData.ratios, res.buckets);
+    }
+
+    if (!years.length) {
+      toast('No se pudieron detectar columnas de año en el archivo', 'err');
+      return;
+    }
+
+    APP.data = newData;
+    APP.years = years;
+    APP.currentYearIdx = 0;
+    APP.dirty = false;
+    APP.sourceName = file.name;
+    afterDataLoaded();
+    toast('Excel cargado correctamente: ' + file.name, 'ok');
+  } catch (err) {
+    console.error(err);
+    toast('Error al leer el Excel: ' + err.message, 'err');
+  }
+}
+/* ============================================================
+   RENDER: tablas financieras editables, KPIs, Z-Score
+   ============================================================ */
+
+function getVal(section, label) {
+  const row = APP.data[section] && APP.data[section][label];
+  return row ? row[APP.currentYearIdx] : null;
+}
+function getSeries(section, label) {
+  return (APP.data[section] && APP.data[section][label]) || [];
+}
+
+function renderTable(tableId, section, meta) {
+  const table = document.getElementById(tableId);
+  const rows = APP.data[section];
+  if (!rows || !Object.keys(rows).length) {
+    table.innerHTML = '<tr><td style="padding:20px;color:var(--ink-soft)">No hay datos disponibles para este estado en el archivo cargado.</td></tr>';
+    return;
+  }
+  const labels = Object.keys(rows);
+
+  let thead = '<thead><tr><th>Cuenta</th>' + APP.years.map(y=>`<th>${y}</th>`).join('') + '</tr></thead>';
+  let tbody = '<tbody>';
+  const editAllowed = (typeof can === 'function' && can('edit')) && APP.editModeOn;
+  labels.forEach(label => {
+    const m = meta[label] || {};
+    const cls = m.cls || '';
+    tbody += `<tr class="${cls}"><td>${label}</td>`;
+    APP.years.forEach((y, yi) => {
+      const v = rows[label][yi];
+      const isNeg = v !== null && v < 0;
+      tbody += `<td class="editable${isNeg?' negval':''}" contenteditable="${editAllowed?'true':'false'}" data-section="${section}" data-label="${escAttr(label)}" data-yidx="${yi}">${v===null?'—':fmtMoney(v)}</td>`;
+    });
+    tbody += '</tr>';
+  });
+  tbody += '</tbody>';
+  table.innerHTML = thead + tbody;
+
+  table.querySelectorAll('td.editable').forEach(td => {
+    td.addEventListener('focus', onCellFocus);
+    td.addEventListener('blur', onCellBlur);
+    td.addEventListener('keydown', (e) => { if (e.key==='Enter'){ e.preventDefault(); td.blur(); } });
+  });
+}
+function escAttr(s){ return s.replace(/"/g,'&quot;'); }
+
+function onCellFocus(e){
+  const td = e.target;
+  if (td.getAttribute('contenteditable') !== 'true') { td.blur(); return; }
+  td.dataset.prev = td.textContent.trim();
+  // show raw number for editing
+  const section = td.dataset.section, label = td.dataset.label, yidx = +td.dataset.yidx;
+  const v = APP.data[section][label][yidx];
+  td.textContent = v === null ? '' : v;
+}
+function onCellBlur(e){
+  const td = e.target;
+  const section = td.dataset.section, label = td.dataset.label, yidx = +td.dataset.yidx;
+  const raw = td.textContent.trim().replace(/[,\s]/g,'');
+  const n = raw === '' ? null : parseFloat(raw);
+  const finalVal = (raw !== '' && isNaN(n)) ? APP.data[section][label][yidx] : n;
+  APP.data[section][label][yidx] = finalVal;
+  td.textContent = finalVal === null ? '—' : fmtMoney(finalVal);
+  if (td.dataset.prev !== td.textContent.trim()) {
+    td.classList.add('dirty');
+    APP.dirty = true;
+    document.getElementById('dataStatusText').textContent = 'Datos modificados (sin guardar)';
+    document.getElementById('dataStatusDot').classList.remove('ok');
+    document.getElementById('dataStatusDot').classList.add('warn');
+  }
+  renderAll();
+}
+
+/* ---------- KPI grid (resumen view) ---------- */
+function renderKpis() {
+  const grid = document.getElementById('kpiGrid');
+  const y = APP.currentYearIdx;
+  const prevY = y + 1 < APP.years.length ? y + 1 : null;
+
+  const items = [
+    { label: 'Ingresos netos', section:'resultados', key:'Ingresos netos por ventas', fmt: fmtMoney, unit:'COP miles' },
+    { label: 'Utilidad bruta', section:'resultados', key:'Utilidad bruta', fmt: fmtMoney, unit:'COP miles' },
+    { label: 'EBITDA', section:'resultados', key:'EBITDA', fmt: fmtMoney, unit:'COP miles' },
+    { label: 'Ganancia neta', section:'resultados', key:'Ganancia (Pérdida) Neta', fmt: fmtMoney, unit:'COP miles' },
+    { label: 'Activos totales', section:'balance', key:'Activos Totales', fmt: fmtMoney, unit:'COP miles' },
+    { label: 'Patrimonio', section:'balance', key:'Total de patrimonio', fmt: fmtMoney, unit:'COP miles' },
+  ];
+
+  grid.innerHTML = items.map(it => {
+    const series = getSeries(it.section, it.key);
+    const cur = series[y];
+    const prev = prevY !== null ? series[prevY] : null;
+    let deltaHtml = '';
+    if (cur !== null && cur !== undefined && prev !== null && prev !== undefined && prev !== 0) {
+      const delta = (cur - prev) / Math.abs(prev);
+      const sign = delta >= 0 ? '▲' : '▼';
+      deltaHtml = `<div class="kpi-delta ${delta>=0?'pos':'neg'}">${sign} ${fmtPct(Math.abs(delta))} vs ${APP.years[prevY]}</div>`;
+    }
+    const cardCls = cur !== null && cur < 0 ? 'neg' : (cur !== null && cur > 0 ? 'pos' : '');
+    return `<div class="kpi-card ${cardCls}">
+      <div class="kpi-label">${it.label}</div>
+      <div class="kpi-value">${it.fmt(cur)} <span class="unit">${it.unit}</span></div>
+      ${deltaHtml}
+    </div>`;
+  }).join('');
+}
+
+/* ---------- Z-Score (Altman, simplified for private/emerging-market firms) ---------- */
+// Z'' = 6.56*X1 + 3.26*X2 + 6.72*X3 + 1.05*X4
+// X1 = Capital de trabajo / Activos totales
+// X2 = Resultados acumulados (utilidades retenidas) / Activos totales
+// X3 = EBIT / Activos totales
+// X4 = Patrimonio / Pasivos totales
+function computeZScore(yIdx) {
+  const at = getSeries('balance','Activos Totales')[yIdx];
+  const ct = (getSeries('balance','Activos Corrientes')[yIdx] ?? null);
+  const pc = (getSeries('balance','Pasivos Corrientes')[yIdx] ?? null);
+  const ra = getSeries('balance','Resultados acumulados')[yIdx];
+  const ebit = getSeries('resultados','Ganancia operativa (EBIT)')[yIdx];
+  const patrimonio = getSeries('balance','Total de patrimonio')[yIdx];
+  const pasivos = getSeries('balance','Pasivos Totales')[yIdx];
+
+  if ([at,ct,pc,ra,ebit,patrimonio,pasivos].some(v => v === null || v === undefined || isNaN(v)) || at === 0) return null;
+
+  const wcv = ct - pc;
+  const x1 = wcv / at;
+  const x2 = ra / at;
+  const x3 = ebit / at;
+  const x4 = pasivos !== 0 ? patrimonio / pasivos : 0;
+
+  return 6.56*x1 + 3.26*x2 + 6.72*x3 + 1.05*x4;
+}
+
+function renderZScore() {
+  const z = computeZScore(APP.currentYearIdx);
+  const valEl = document.getElementById('zscoreVal');
+  const tagEl = document.getElementById('zscoreTag');
+  const descEl = document.getElementById('zscoreDesc');
+  const ptr = document.getElementById('zscorePtr');
+
+  if (z === null) {
+    valEl.textContent = '–';
+    tagEl.textContent = 'SIN DATOS SUFICIENTES';
+    tagEl.className = 'zscore-tag tag-grey';
+    descEl.textContent = 'No fue posible calcular el Z-Score con la información disponible para este año (faltan partidas del balance o del estado de resultados).';
+    ptr.style.left = '0%';
+    return;
+  }
+
+  valEl.textContent = z.toFixed(2);
+
+  // Scale: roughly 0 to 8+ mapped across the bar (red 0-1.1, grey 1.1-2.6, green 2.6-8)
+  const clamped = Math.max(0, Math.min(z, 8));
+  const pct = (clamped / 8) * 100;
+  ptr.style.left = pct + '%';
+
+  let tagCls, tagText, desc;
+  if (z < 1.1) {
+    tagCls = 'tag-danger'; tagText = 'ZONA DE RIESGO';
+    desc = `Con un Z-Score de <b>${z.toFixed(2)}</b>, el modelo de Altman ubica a la empresa en zona de riesgo de dificultades financieras. Conviene revisar liquidez, nivel de endeudamiento y generación operativa de utilidades.`;
+  } else if (z < 2.6) {
+    tagCls = 'tag-grey'; tagText = 'ZONA GRIS';
+    desc = `Con un Z-Score de <b>${z.toFixed(2)}</b>, la empresa se encuentra en zona intermedia (gris): no hay señales críticas, pero tampoco una posición plenamente sólida. Es recomendable monitorear la tendencia año a año.`;
+  } else {
+    tagCls = 'tag-safe'; tagText = 'ZONA SEGURA';
+    desc = `Con un Z-Score de <b>${z.toFixed(2)}</b>, el modelo de Altman ubica a la empresa en zona segura, con baja probabilidad de dificultades financieras en el corto plazo, según la combinación de liquidez, rentabilidad acumulada y estructura de capital.`;
+  }
+  tagEl.className = 'zscore-tag ' + tagCls;
+  tagEl.textContent = tagText;
+  descEl.innerHTML = desc;
+}
+/* ============================================================
+   RENDER: ratio cards por categoría
+   ============================================================ */
+
+function pickFormatter(label) {
+  const low = label.toLowerCase();
+  if (/x$|cobertura/.test(low)) return fmtX;
+  if (/capital de trabajo|valor contable|deuda neta|efectivo neto|capital empleado|^deuda\b/.test(low)) return (v)=>fmtMoney(v);
+  if (/rotaci[oó]n/.test(low)) return (v)=> v===null? '—' : fmtNum(v,2)+'x';
+  if (/tendencia/.test(low)) return fmtPct;
+  return fmtPct;
+}
+
+function renderRatioCategory(gridId, category, title) {
+  const grid = document.getElementById(gridId);
+  const cat = APP.data.ratios && APP.data.ratios[category];
+  if (!cat || !Object.keys(cat).length) {
+    grid.innerHTML = `<div class="empty-state" style="padding:30px"><p>No hay indicadores de "${title}" disponibles en el archivo cargado.</p></div>`;
+    return;
+  }
+  const y = APP.currentYearIdx;
+  const prevY = y + 1 < APP.years.length ? y + 1 : null;
+
+  let html = `<div class="ratio-card"><h4>${title} · ${APP.years[y]}</h4>`;
+  Object.entries(cat).forEach(([label, series]) => {
+    const v = series[y];
+    const fmt = pickFormatter(label);
+    let cls = '';
+    if (v !== null && v !== undefined) {
+      if (/tendencia/i.test(label)) cls = v >= 0 ? 'pos' : 'neg';
+    }
+    html += `<div class="ratio-row"><span class="rname">${label}</span><span class="rval ${cls}">${fmt(v)}</span></div>`;
+  });
+  html += '</div>';
+  grid.innerHTML = html;
+}
+
+function renderAllRatioCategories() {
+  renderRatioCategory('gridRentabilidad', 'rentabilidad', 'Rentabilidad');
+  renderRatioCategory('gridLiquidez', 'liquidez', 'Liquidez');
+  renderRatioCategory('gridEndeudamiento', 'endeudamiento', 'Endeudamiento');
+  renderRatioCategory('gridActividad', 'actividad', 'Actividad');
+  renderRatioCategory('gridTendencias', 'tendencias', 'Tendencias');
+}
+/* ============================================================
+   GRÁFICOS (Chart.js)
+   ============================================================ */
+
+const CHART_COLORS = {
+  navy: '#0f1b2d', gold: '#c9a227', green: '#3f8d5b', red: '#b34a3c',
+  blue: '#3b6ea5', tan: '#9c8b5e'
+};
+
+function destroyChart(key) {
+  if (APP.charts[key]) { APP.charts[key].destroy(); delete APP.charts[key]; }
+}
+
+function chronoYears() {
+  // years are stored newest-first; reverse for chronological chart display
+  return APP.years.slice().reverse();
+}
+function chronoSeries(series) {
+  return series.slice().reverse();
+}
+
+Chart.defaults.font.family = "'IBM Plex Sans', sans-serif";
+Chart.defaults.color = '#5b6472';
+
+function renderChartResumenIngresos() {
+  destroyChart('resumenIngresos');
+  const ctx = document.getElementById('chartResumenIngresos');
+  if (!ctx) return;
+  const labels = chronoYears();
+  const ingresos = chronoSeries(getSeries('resultados','Ingresos netos por ventas'));
+  const utilidad = chronoSeries(getSeries('resultados','Ganancia (Pérdida) Neta'));
+  APP.charts.resumenIngresos = new Chart(ctx, {
+    type:'bar',
+    data:{ labels, datasets:[
+      { type:'bar', label:'Ingresos netos', data:ingresos, backgroundColor:CHART_COLORS.navy, borderRadius:4, order:2 },
+      { type:'line', label:'Ganancia neta', data:utilidad, borderColor:CHART_COLORS.gold, backgroundColor:CHART_COLORS.gold, tension:.3, yAxisID:'y1', order:1, pointRadius:4 }
+    ]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{
+        y:{ title:{display:true,text:'COP miles'}, ticks:{callback:v=>v.toLocaleString('es-CO')} },
+        y1:{ position:'right', grid:{drawOnChartArea:false}, ticks:{callback:v=>v.toLocaleString('es-CO')} }
+      },
+      plugins:{ legend:{position:'bottom'} }
+    }
+  });
+}
+
+function renderChartResumenActivo() {
+  destroyChart('resumenActivo');
+  const ctx = document.getElementById('chartResumenActivo');
+  if (!ctx) return;
+  const y = APP.currentYearIdx;
+  const corr = getSeries('balance','Activos Corrientes')[y];
+  const noCorr = getSeries('balance','Activos no corrientes')[y];
+  if (corr === null && noCorr === null) { return; }
+  APP.charts.resumenActivo = new Chart(ctx, {
+    type:'doughnut',
+    data:{ labels:['Activos corrientes','Activos no corrientes'], datasets:[{ data:[corr||0,noCorr||0], backgroundColor:[CHART_COLORS.gold, CHART_COLORS.navy], borderWidth:0 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{position:'bottom'} }, cutout:'62%' }
+  });
+}
+
+function renderChartResumenMargenes() {
+  destroyChart('resumenMargenes');
+  const ctx = document.getElementById('chartResumenMargenes');
+  if (!ctx) return;
+  const labels = chronoYears();
+  const rent = APP.data.ratios.rentabilidad || {};
+  const bruto = chronoSeries(rent['Margen de Ganancia Bruta'] || []);
+  const oper = chronoSeries(rent['Margen Operacional'] || []);
+  const ebitda = chronoSeries(rent['Margen EBITDA'] || []);
+  const neto = chronoSeries(rent['Margen Neto'] || []);
+  if (![bruto,oper,ebitda,neto].some(a=>a.length)) return;
+  APP.charts.resumenMargenes = new Chart(ctx, {
+    type:'line',
+    data:{ labels, datasets:[
+      { label:'Margen bruto', data:bruto, borderColor:CHART_COLORS.navy, backgroundColor:'transparent', tension:.3 },
+      { label:'Margen operacional', data:oper, borderColor:CHART_COLORS.blue, backgroundColor:'transparent', tension:.3 },
+      { label:'Margen EBITDA', data:ebitda, borderColor:CHART_COLORS.gold, backgroundColor:'transparent', tension:.3 },
+      { label:'Margen neto', data:neto, borderColor:CHART_COLORS.red, backgroundColor:'transparent', tension:.3 }
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      scales:{ y:{ ticks:{ callback:v=>(v*100).toFixed(0)+'%' } } },
+      plugins:{ legend:{position:'bottom'} } }
+  });
+}
+
+function renderChartResultados() {
+  destroyChart('resultados');
+  const ctx = document.getElementById('chartResultados');
+  if (!ctx) return;
+  const labels = chronoYears();
+  const bruta = chronoSeries(getSeries('resultados','Utilidad bruta'));
+  const ebit = chronoSeries(getSeries('resultados','Ganancia operativa (EBIT)'));
+  const ebitda = chronoSeries(getSeries('resultados','EBITDA'));
+  const neta = chronoSeries(getSeries('resultados','Ganancia (Pérdida) Neta'));
+  APP.charts.resultados = new Chart(ctx, {
+    type:'line',
+    data:{ labels, datasets:[
+      { label:'Utilidad bruta', data:bruta, borderColor:CHART_COLORS.blue, tension:.3 },
+      { label:'EBIT', data:ebit, borderColor:CHART_COLORS.navy, tension:.3 },
+      { label:'EBITDA', data:ebitda, borderColor:CHART_COLORS.gold, tension:.3 },
+      { label:'Ganancia neta', data:neta, borderColor:CHART_COLORS.red, tension:.3 }
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      scales:{ y:{ ticks:{ callback:v=>v.toLocaleString('es-CO') }, title:{display:true,text:'COP miles'} } },
+      plugins:{ legend:{position:'bottom'} } }
+  });
+}
+
+function renderChartBalance1() {
+  destroyChart('balance1');
+  const ctx = document.getElementById('chartBalance1');
+  if (!ctx) return;
+  const labels = chronoYears();
+  const activos = chronoSeries(getSeries('balance','Activos Totales'));
+  const pasivos = chronoSeries(getSeries('balance','Pasivos Totales'));
+  const patrimonio = chronoSeries(getSeries('balance','Total de patrimonio'));
+  APP.charts.balance1 = new Chart(ctx, {
+    type:'bar',
+    data:{ labels, datasets:[
+      { label:'Activos totales', data:activos, backgroundColor:CHART_COLORS.navy, borderRadius:4 },
+      { label:'Pasivos totales', data:pasivos, backgroundColor:CHART_COLORS.red, borderRadius:4 },
+      { label:'Patrimonio', data:patrimonio, backgroundColor:CHART_COLORS.gold, borderRadius:4 }
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      scales:{ y:{ ticks:{ callback:v=>v.toLocaleString('es-CO') } } },
+      plugins:{ legend:{position:'bottom'} } }
+  });
+}
+
+function renderChartBalance2() {
+  destroyChart('balance2');
+  const ctx = document.getElementById('chartBalance2');
+  if (!ctx) return;
+  const labels = chronoYears();
+  const liq = APP.data.ratios.liquidez || {};
+  const ct = chronoSeries(liq['Capital de Trabajo'] || []);
+  if (!ct.length) {
+    // derive from balance
+    const corr = chronoSeries(getSeries('balance','Activos Corrientes'));
+    const pcorr = chronoSeries(getSeries('balance','Pasivos Corrientes'));
+    const derived = corr.map((v,i)=> (v!==null && pcorr[i]!==null) ? v - pcorr[i] : null);
+    APP.charts.balance2 = new Chart(ctx, {
+      type:'bar',
+      data:{ labels, datasets:[{ label:'Capital de trabajo', data:derived, backgroundColor:CHART_COLORS.gold, borderRadius:4 }] },
+      options:{ responsive:true, maintainAspectRatio:false, scales:{ y:{ ticks:{ callback:v=>v.toLocaleString('es-CO') } } }, plugins:{ legend:{display:false} } }
+    });
+    return;
+  }
+  APP.charts.balance2 = new Chart(ctx, {
+    type:'bar',
+    data:{ labels, datasets:[{ label:'Capital de trabajo', data:ct, backgroundColor:CHART_COLORS.gold, borderRadius:4 }] },
+    options:{ responsive:true, maintainAspectRatio:false, scales:{ y:{ ticks:{ callback:v=>v.toLocaleString('es-CO') } } }, plugins:{ legend:{display:false} } }
+  });
+}
+
+function renderChartFlujo() {
+  destroyChart('flujo');
+  const ctx = document.getElementById('chartFlujo');
+  if (!ctx) return;
+  const labels = chronoYears();
+  const op = chronoSeries(getSeries('flujo','Flujo neto de efectivo actividades de explotación'));
+  const inv = chronoSeries(getSeries('flujo','Flujo neto de efectivo actividades de inversión'));
+  const fin = chronoSeries(getSeries('flujo','Flujo neto de efectivo actividades de financiación'));
+  APP.charts.flujo = new Chart(ctx, {
+    type:'bar',
+    data:{ labels, datasets:[
+      { label:'Operación', data:op, backgroundColor:CHART_COLORS.green, borderRadius:4 },
+      { label:'Inversión', data:inv, backgroundColor:CHART_COLORS.blue, borderRadius:4 },
+      { label:'Financiación', data:fin, backgroundColor:CHART_COLORS.red, borderRadius:4 }
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      scales:{ y:{ ticks:{ callback:v=>v.toLocaleString('es-CO') } } },
+      plugins:{ legend:{position:'bottom'} } }
+  });
+}
+
+function renderChartRatioCategory(chartKey, canvasId, category, percentLabels) {
+  destroyChart(chartKey);
+  const ctx = document.getElementById(canvasId);
+  if (!ctx) return;
+  const cat = APP.data.ratios && APP.data.ratios[category];
+  if (!cat || !Object.keys(cat).length) return;
+  const labels = chronoYears();
+  const palette = [CHART_COLORS.navy, CHART_COLORS.gold, CHART_COLORS.blue, CHART_COLORS.red, CHART_COLORS.green, CHART_COLORS.tan];
+  const entries = Object.entries(cat).slice(0, 6);
+  const datasets = entries.map(([label, series], i) => ({
+    label, data: chronoSeries(series), borderColor: palette[i % palette.length], backgroundColor:'transparent', tension:.3
+  }));
+  APP.charts[chartKey] = new Chart(ctx, {
+    type:'line',
+    data:{ labels, datasets },
+    options:{ responsive:true, maintainAspectRatio:false,
+      scales:{ y:{ ticks:{ callback: v => percentLabels ? (v*100).toFixed(0)+'%' : v.toLocaleString('es-CO') } } },
+      plugins:{ legend:{position:'bottom'} } }
+  });
+}
+
+function renderAllCharts() {
+  renderChartResumenIngresos();
+  renderChartResumenActivo();
+  renderChartResumenMargenes();
+  renderChartResultados();
+  renderChartBalance1();
+  renderChartBalance2();
+  renderChartFlujo();
+  renderChartRatioCategory('rentabilidad','chartRentabilidad','rentabilidad', true);
+  renderChartRatioCategory('liquidez','chartLiquidez','liquidez', false);
+  renderChartRatioCategory('endeudamiento','chartEndeudamiento','endeudamiento', false);
+  renderChartRatioCategory('actividad','chartActividad','actividad', false);
+}
+/* ============================================================
+   NAVEGACIÓN + RENDER MAESTRO
+   ============================================================ */
+
+const VIEW_TITLES = {
+  resumen: ['Resumen ejecutivo','Panorama general de la situación financiera'],
+  resultados: ['Estado de Resultados','Ingresos, costos y utilidades por año'],
+  balance: ['Balance General','Activos, pasivos y patrimonio'],
+  flujo: ['Estado de Flujo de Efectivo','Generación y uso de caja por actividad'],
+  rentabilidad: ['Rentabilidad','ROA, ROE y márgenes operativos'],
+  liquidez: ['Liquidez y Altman','Capacidad de pago y modelo de quiebra de Altman'],
+  endeudamiento: ['Endeudamiento','Estructura de deuda y apalancamiento'],
+  actividad: ['Actividad','Rotación y eficiencia operativa'],
+  tendencias: ['Tendencias y sensibilidad','Variación interanual y simulación what-if'],
+  diagnostico: ['Diagnóstico y decisiones','Semáforo financiero por categoría con decisiones sugeridas'],
+  estrategias: ['Estrategias recomendadas','Recomendaciones automáticas a partir de los indicadores'],
+  predicciones: ['Predicciones','Proyección de indicadores por regresión lineal'],
+  alertas: ['Alertas EEFF','Validación automática de inconsistencias'],
+  historial: ['Historial de informes','Registro de reportes generados en esta sesión']
+};
+
+function switchView(view) {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  document.querySelectorAll('.view').forEach(v => {
+    const active = v.id === 'view-' + view;
+    v.classList.toggle('active', active);
+    v.style.display = active ? 'block' : 'none';
+  });
+  const [title, sub] = VIEW_TITLES[view] || ['',''];
+  document.getElementById('topTitle').textContent = title;
+  document.getElementById('topSub').textContent = sub;
+  // re-render charts on view switch since canvas needs visible container for correct sizing
+  requestAnimationFrame(() => {
+    renderAllCharts();
+    if (view === 'tendencias') renderSensitivity();
+    if (view === 'diagnostico') renderDiagnostico();
+    if (view === 'estrategias') renderStrategies();
+    if (view === 'predicciones') renderPredicciones();
+    if (view === 'alertas') renderAlerts();
+    if (view === 'historial') renderHistorial();
+  });
+}
+
+function renderAll() {
+  if (!APP.data) return;
+  renderTable('tblResultados', 'resultados', META_RESULTADOS);
+  renderTable('tblBalance', 'balance', META_BALANCE);
+  renderTable('tblFlujo', 'flujo', META_FLUJO);
+  renderKpis();
+  renderZScore();
+  renderAllRatioCategories();
+  renderAllCharts();
+  applyRolePermissions();
+  // refresh year-dependent placeholders
+  document.querySelectorAll('[data-year-slot]').forEach(el => el.textContent = APP.years[APP.currentYearIdx]);
+  const genBtn = document.getElementById('btnGenStrategies');
+  if (genBtn) genBtn.textContent = '⟳ Generar estrategias para ' + APP.years[APP.currentYearIdx];
+  // active view re-render for the intelligence modules (cheap, keeps things in sync)
+  const activeView = document.querySelector('.view.active');
+  if (activeView) {
+    const id = activeView.id.replace('view-','');
+    if (id === 'tendencias') renderSensitivity();
+    if (id === 'diagnostico') renderDiagnostico();
+    if (id === 'estrategias') renderStrategies();
+    if (id === 'predicciones') renderPredicciones();
+    if (id === 'alertas') renderAlerts();
+  }
+}
+
+/* ============================================================
+   EXPORTAR PDF
+   ============================================================ */
+function buildPdfReport() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit:'pt', format:'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+  const margin = 42;
+  let y = 0;
+
+  const navy = [15,27,45], gold = [201,162,39], inkSoft = [91,100,114];
+
+  // Cover header
+  doc.setFillColor(...navy);
+  doc.rect(0,0,pageW,110,'F');
+  doc.setTextColor(255,255,255);
+  doc.setFont('times','bold'); doc.setFontSize(20);
+  doc.text('Reporte de Indicadores Financieros', margin, 50);
+  doc.setFont('helvetica','normal'); doc.setFontSize(10);
+  doc.setTextColor(220,220,220);
+  doc.text(APP.sourceName, margin, 70);
+  doc.setTextColor(...gold);
+  doc.text('Año analizado: ' + APP.years[APP.currentYearIdx] + '   ·   Generado: ' + new Date().toLocaleDateString('es-CO'), margin, 88);
+
+  y = 135;
+  doc.setTextColor(20,20,20);
+
+  function sectionTitle(t) {
+    if (y > 720) { doc.addPage(); y = 50; }
+    doc.setFont('times','bold'); doc.setFontSize(13);
+    doc.setTextColor(...navy);
+    doc.text(t, margin, y);
+    doc.setDrawColor(...gold); doc.setLineWidth(1.2);
+    doc.line(margin, y+4, margin+60, y+4);
+    y += 20;
+  }
+
+  function statementTable(section, meta) {
+    const rows = APP.data[section];
+    if (!rows || !Object.keys(rows).length) return;
+    const body = Object.entries(rows).map(([label, vals]) => [label, ...vals.map(v => v===null?'—':fmtMoney(v))]);
+    doc.autoTable({
+      startY: y,
+      head: [['Cuenta', ...APP.years]],
+      body,
+      margin: { left: margin, right: margin },
+      styles: { font:'helvetica', fontSize:7.5, cellPadding:3 },
+      headStyles: { fillColor: navy, textColor:255, fontStyle:'bold' },
+      columnStyles: { 0: { cellWidth: 190 } },
+      didParseCell: (data) => {
+        if (data.column.index > 0) data.cell.styles.halign = 'right';
+      }
+    });
+    y = doc.lastAutoTable.finalY + 22;
+  }
+
+  sectionTitle('1. Estado de Resultados (COP miles)');
+  statementTable('resultados', META_RESULTADOS);
+
+  sectionTitle('2. Balance General (COP miles)');
+  statementTable('balance', META_BALANCE);
+
+  doc.addPage(); y = 50;
+  sectionTitle('3. Estado de Flujo de Efectivo (COP miles)');
+  statementTable('flujo', META_FLUJO);
+
+  // Ratios
+  const catTitles = { rentabilidad:'Rentabilidad', liquidez:'Liquidez', endeudamiento:'Endeudamiento', actividad:'Actividad', tendencias:'Tendencias' };
+  const catDescriptions = {
+    rentabilidad: 'Miden la capacidad de la empresa para generar utilidades a partir de sus ventas, activos y patrimonio.',
+    liquidez: 'Evalúan la capacidad de la empresa para cubrir sus obligaciones de corto plazo con sus activos más líquidos.',
+    endeudamiento: 'Muestran qué proporción de los activos está financiada con deuda y la capacidad de apalancamiento de la empresa.',
+    actividad: 'Reflejan la eficiencia con la que la empresa utiliza sus activos operativos (inventario, cartera, proveedores).',
+    tendencias: 'Variación interanual de las principales partidas, útil para identificar aceleraciones o desaceleraciones.'
+  };
+  doc.addPage(); y = 50;
+  sectionTitle('4. Indicadores Financieros');
+  Object.entries(catTitles).forEach(([key, title]) => {
+    const cat = APP.data.ratios && APP.data.ratios[key];
+    if (!cat || !Object.keys(cat).length) return;
+    if (y > 660) { doc.addPage(); y = 50; }
+    doc.setFont('helvetica','bold'); doc.setFontSize(10.5);
+    doc.setTextColor(138,114,32);
+    doc.text(title, margin, y);
+    y += 12;
+    doc.setFont('helvetica','normal'); doc.setFontSize(8);
+    doc.setTextColor(90,95,105);
+    const descLines = doc.splitTextToSize(catDescriptions[key] || '', pageW - margin*2);
+    doc.text(descLines, margin, y);
+    y += descLines.length * 10 + 4;
+    const body = Object.entries(cat).map(([label, vals]) => {
+      const fmt = pickFormatter(label);
+      return [label, ...vals.map(v => v===null||v===undefined ? '—' : fmt(v))];
+    });
+    doc.autoTable({
+      startY: y + 4,
+      head: [['Indicador', ...APP.years]],
+      body,
+      margin: { left: margin, right: margin },
+      styles: { font:'helvetica', fontSize:7, cellPadding:2.6 },
+      headStyles: { fillColor: navy, textColor:255, fontStyle:'bold', fontSize:7.5 },
+      columnStyles: { 0: { cellWidth: 230 } },
+      didParseCell: (data) => { if (data.column.index > 0) data.cell.styles.halign = 'right'; }
+    });
+    y = doc.lastAutoTable.finalY + 16;
+  });
+
+  // Z-score page
+  const z = computeZScore(APP.currentYearIdx);
+  doc.addPage(); y = 60;
+  sectionTitle('5. Modelo Z-Score de Altman — ' + APP.years[APP.currentYearIdx]);
+  doc.setFont('helvetica','normal'); doc.setFontSize(10);
+  doc.setTextColor(40,40,40);
+  if (z !== null) {
+    doc.setFont('times','bold'); doc.setFontSize(28);
+    doc.setTextColor(...navy);
+    doc.text('Z = ' + z.toFixed(2), margin, y+20);
+    doc.setFont('helvetica','normal'); doc.setFontSize(10);
+    doc.setTextColor(60,60,60);
+    let zone = z < 1.1 ? 'Zona de riesgo' : (z < 2.6 ? 'Zona gris' : 'Zona segura');
+    doc.text('Clasificación: ' + zone, margin, y+42);
+    const desc = doc.splitTextToSize(
+      'El modelo de Altman combina capital de trabajo, utilidades retenidas, rentabilidad operativa y estructura de capital sobre los activos totales para estimar la probabilidad de dificultades financieras de la empresa.',
+      pageW - margin*2
+    );
+    doc.text(desc, margin, y+64);
+  } else {
+    doc.text('No fue posible calcular el Z-Score con la información disponible.', margin, y+20);
+  }
+
+  // ---- 6. Diagnóstico por categoría (semáforo) ----
+  doc.addPage(); y = 50;
+  sectionTitle('6. Diagnóstico por categoría — ' + APP.years[APP.currentYearIdx]);
+  const diagOrder = ['rentabilidad','liquidez','endeudamiento','actividad','altman'];
+  const diagColors = { verde:[63,141,91], amarillo:[201,162,39], rojo:[179,74,60] };
+  const diagText = { verde:'SALUDABLE', amarillo:'ATENCIÓN', rojo:'CRÍTICO' };
+  diagOrder.forEach(key => {
+    const d = diagnoseCategory(key, APP.currentYearIdx);
+    if (!d) return;
+    if (y > 740) { doc.addPage(); y = 50; }
+    doc.setFillColor(...diagColors[d.level]);
+    doc.circle(margin+3, y-3, 3, 'F');
+    doc.setFont('helvetica','bold'); doc.setFontSize(9.5);
+    doc.setTextColor(20,20,20);
+    doc.text(`${DIAG_TITLES[key]} — ${diagText[d.level]}`, margin+12, y);
+    y += 12;
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.8);
+    doc.setTextColor(90,95,105);
+    doc.text(d.metric, margin+12, y);
+    y += 11;
+    const decLines = doc.splitTextToSize('Decisión sugerida: ' + d.decision, pageW - margin*2 - 12);
+    doc.text(decLines, margin+12, y);
+    y += decLines.length * 9.5 + 12;
+  });
+
+  // ---- 7. Estrategias recomendadas ----
+  doc.addPage(); y = 50;
+  sectionTitle('7. Estrategias recomendadas — ' + APP.years[APP.currentYearIdx]);
+  const strategies = generateStrategies(APP.currentYearIdx);
+  const prioLabel = { alta:'PRIORIDAD ALTA', media:'PRIORIDAD MEDIA', baja:'PRIORIDAD BAJA' };
+  const prioColor = { alta:[179,74,60], media:[201,162,39], baja:[63,141,91] };
+  strategies.forEach((s, i) => {
+    if (y > 730) { doc.addPage(); y = 50; }
+    doc.setFont('helvetica','bold'); doc.setFontSize(9.5);
+    doc.setTextColor(20,20,20);
+    doc.text(`${i+1}. ${s.title}`, margin, y);
+    doc.setFont('helvetica','bold'); doc.setFontSize(6.8);
+    doc.setTextColor(...prioColor[s.priority]);
+    doc.text(prioLabel[s.priority], pageW - margin - 90, y, { align:'left' });
+    y += 12;
+    doc.setFont('helvetica','normal'); doc.setFontSize(8);
+    doc.setTextColor(70,75,85);
+    const textLines = doc.splitTextToSize(s.text, pageW - margin*2);
+    doc.text(textLines, margin, y);
+    y += textLines.length * 9.5 + 4;
+    doc.setFont('helvetica','italic'); doc.setFontSize(7.2);
+    doc.setTextColor(140,140,140);
+    doc.text('Basado en: ' + s.indicator, margin, y);
+    y += 18;
+  });
+
+  // ---- 8. Predicciones ----
+  doc.addPage(); y = 50;
+  sectionTitle('8. Predicciones (regresión lineal)');
+  doc.setFont('helvetica','normal'); doc.setFontSize(8);
+  doc.setTextColor(90,95,105);
+  const predNote = doc.splitTextToSize('Proyección basada en la tendencia histórica cargada. No contempla eventos extraordinarios; es una referencia, no una certeza.', pageW - margin*2);
+  doc.text(predNote, margin, y);
+  y += predNote.length * 10 + 10;
+  const futureLabelsPdf = buildFutureYearLabels(3);
+  const predBody = [];
+  PREDICT_LINES.forEach(line => {
+    const series = getSeries(line.section, line.label);
+    const proj = projectSeries(line.label, series, 3);
+    if (!proj) return;
+    predBody.push([line.name, ...proj.projections.map(v => fmtMoney(v))]);
+  });
+  if (predBody.length) {
+    doc.autoTable({
+      startY: y,
+      head: [['Indicador', ...futureLabelsPdf.map(yy => yy + ' (proy.)')]],
+      body: predBody,
+      margin: { left: margin, right: margin },
+      styles: { font:'helvetica', fontSize:8, cellPadding:4 },
+      headStyles: { fillColor: navy, textColor:255, fontStyle:'bold' },
+      didParseCell: (data) => { if (data.column.index > 0) data.cell.styles.halign = 'right'; }
+    });
+    y = doc.lastAutoTable.finalY + 16;
+  } else {
+    doc.text('No hay suficientes años históricos para proyectar.', margin, y);
+    y += 16;
+  }
+
+  // ---- 9. Alertas de inconsistencias ----
+  if (y > 650) { doc.addPage(); y = 50; }
+  sectionTitle('9. Alertas e inconsistencias detectadas');
+  const alerts = runConsistencyChecks();
+  if (!alerts.length) {
+    doc.setFont('helvetica','normal'); doc.setFontSize(9);
+    doc.setTextColor(63,141,91);
+    doc.text('✓ No se detectaron inconsistencias en los estados financieros del año ' + APP.years[APP.currentYearIdx] + '.', margin, y);
+    y += 18;
+  } else {
+    const sevColor = { alta:[179,74,60], media:[201,162,39], baja:[120,120,120] };
+    alerts.forEach((a,i) => {
+      if (y > 740) { doc.addPage(); y = 50; }
+      doc.setFillColor(...sevColor[a.sev]);
+      doc.circle(margin+3, y-3, 3, 'F');
+      doc.setFont('helvetica','bold'); doc.setFontSize(8.5);
+      doc.setTextColor(20,20,20);
+      doc.text(a.title, margin+12, y);
+      y += 11;
+      doc.setFont('helvetica','normal'); doc.setFontSize(7.6);
+      doc.setTextColor(90,95,105);
+      const dLines = doc.splitTextToSize(a.detail, pageW - margin*2 - 12);
+      doc.text(dLines, margin+12, y);
+      y += dLines.length * 9 + 10;
+    });
+  }
+
+  // Footer page numbers
+  const pageCount = doc.internal.getNumberOfPages();
+  for (let i=1; i<=pageCount; i++) {
+    doc.setPage(i);
+    doc.setFont('helvetica','normal'); doc.setFontSize(8);
+    doc.setTextColor(150,150,150);
+    doc.text(`Página ${i} de ${pageCount}`, pageW - margin - 60, 825);
+    doc.text('Simulador de Indicadores Financieros · Uso académico y profesional', margin, 825);
+  }
+
+  return doc;
+}
+
+function exportPdf() {
+  if (!can('export')) { toast('Tu rol no tiene permiso para exportar reportes', 'err'); return; }
+  if (!APP.data) { toast('Carga datos antes de exportar', 'err'); return; }
+  try {
+    const doc = buildPdfReport();
+    const fname = 'Reporte_Indicadores_' + APP.years[APP.currentYearIdx] + '.pdf';
+    doc.save(fname);
+    toast('PDF generado: ' + fname, 'ok');
+    logHistoryEntry('PDF', APP.years[APP.currentYearIdx], 'Descarga local');
+    return doc;
+  } catch (err) {
+    console.error(err);
+    toast('Error al generar el PDF: ' + err.message, 'err');
+  }
+}
+/* ============================================================
+   GOOGLE DRIVE INTEGRATION
+   Guarda/carga sesiones (JSON) y sube reportes PDF a Drive
+   ============================================================ */
+
+// NOTE: For this to work end-to-end the user must supply their own
+// Google Cloud OAuth Client ID (configured for this origin) below.
+const GOOGLE_CLIENT_ID = ''; // <-- David: pega aquí tu Client ID de Google Cloud Console
+const DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/gmail.send';
+const DRIVE_FOLDER_NAME = 'Simulador Indicadores Financieros';
+const SESSION_FILENAME = 'sesion_simulador_indicadores.json';
+
+let tokenClient = null;
+let driveFolderId = null;
+
+function initGoogleAuth() {
+  if (!GOOGLE_CLIENT_ID) return;
+  try {
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: DRIVE_SCOPES,
+      callback: (resp) => {
+        if (resp.error) { toast('Error de autenticación con Google: ' + resp.error, 'err'); return; }
+        APP.driveToken = resp.access_token;
+        onDriveSignedIn();
+      }
+    });
+  } catch (e) { console.warn('Google Identity Services no disponible aún', e); }
+}
+window.addEventListener('load', () => setTimeout(initGoogleAuth, 600));
+
+function openDriveModal() {
+  document.getElementById('driveModal').style.display = 'flex';
+  if (APP.driveToken) {
+    document.getElementById('driveSignedOut').style.display = 'none';
+    document.getElementById('driveSignedIn').style.display = 'flex';
+  } else {
+    document.getElementById('driveSignedOut').style.display = 'flex';
+    document.getElementById('driveSignedIn').style.display = 'none';
+  }
+}
+function closeDriveModal() { document.getElementById('driveModal').style.display = 'none'; }
+
+function driveSignIn() {
+  if (!GOOGLE_CLIENT_ID) {
+    toast('Falta configurar el Client ID de Google en el código (GOOGLE_CLIENT_ID)', 'err');
+    return;
+  }
+  if (!tokenClient) { toast('Google Identity Services aún cargando, intenta de nuevo en unos segundos', 'err'); return; }
+  tokenClient.requestAccessToken({ prompt: 'consent' });
+}
+
+function onDriveSignedIn() {
+  document.getElementById('driveSignedOut').style.display = 'none';
+  document.getElementById('driveSignedIn').style.display = 'flex';
+  document.getElementById('driveUserLabel').textContent = 'Conectado a Google Drive';
+  toast('Sesión iniciada con Google Drive', 'ok');
+}
+
+function driveSignOut() {
+  if (APP.driveToken) {
+    google.accounts.oauth2.revoke(APP.driveToken, () => {});
+  }
+  APP.driveToken = null;
+  driveFolderId = null;
+  document.getElementById('driveSignedOut').style.display = 'flex';
+  document.getElementById('driveSignedIn').style.display = 'none';
+  toast('Sesión de Drive cerrada');
+}
+
+async function driveFetch(url, options = {}) {
+  const res = await fetch(url, {
+    ...options,
+    headers: { ...(options.headers||{}), Authorization: 'Bearer ' + APP.driveToken }
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error('Drive API error ' + res.status + ': ' + text.slice(0,200));
+  }
+  return res;
+}
+
+async function ensureDriveFolder() {
+  if (driveFolderId) return driveFolderId;
+  const q = encodeURIComponent(`name='${DRIVE_FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`);
+  const json = await res.json();
+  if (json.files && json.files.length) {
+    driveFolderId = json.files[0].id;
+    return driveFolderId;
+  }
+  const createRes = await driveFetch('https://www.googleapis.com/drive/v3/files', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: DRIVE_FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder' })
+  });
+  const created = await createRes.json();
+  driveFolderId = created.id;
+  return driveFolderId;
+}
+
+async function findSessionFile() {
+  const folderId = await ensureDriveFolder();
+  const q = encodeURIComponent(`name='${SESSION_FILENAME}' and '${folderId}' in parents and trashed=false`);
+  const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`);
+  const json = await res.json();
+  return (json.files && json.files[0]) || null;
+}
+
+async function driveSaveSession() {
+  if (!can('drive')) { toast('Tu rol no tiene permiso para usar Google Drive', 'err'); return; }
+  if (!APP.data) { toast('No hay datos para guardar', 'err'); return; }
+  try {
+    toast('Guardando sesión en Drive…');
+    const folderId = await ensureDriveFolder();
+    const existing = await findSessionFile();
+    const payload = JSON.stringify({
+      savedAt: new Date().toISOString(),
+      sourceName: APP.sourceName,
+      years: APP.years,
+      currentYearIdx: APP.currentYearIdx,
+      data: APP.data
+    }, null, 2);
+    const metadata = existing ? { name: SESSION_FILENAME } : { name: SESSION_FILENAME, parents: [folderId] };
+    const boundary = '-------sim314159';
+    const body =
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
+      `--${boundary}\r\nContent-Type: application/json\r\n\r\n${payload}\r\n--${boundary}--`;
+
+    const url = existing
+      ? `https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=multipart`
+      : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+    await driveFetch(url, {
+      method: existing ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+      body
+    });
+    APP.dirty = false;
+    document.getElementById('dataStatusDot').classList.remove('warn');
+    document.getElementById('dataStatusDot').classList.add('ok');
+    document.getElementById('dataStatusText').textContent = 'Guardado en Drive';
+    toast('Sesión guardada en Google Drive', 'ok');
+    logHistoryEntry('Sesión JSON', APP.years[APP.currentYearIdx], 'Google Drive');
+  } catch (err) {
+    console.error(err);
+    toast('Error guardando en Drive: ' + err.message, 'err');
+  }
+}
+
+async function driveLoadSession() {
+  try {
+    toast('Buscando última sesión en Drive…');
+    const file = await findSessionFile();
+    if (!file) { toast('No se encontró ninguna sesión guardada en Drive', 'err'); return; }
+    const res = await driveFetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`);
+    const json = await res.json();
+    APP.data = json.data;
+    APP.years = json.years;
+    APP.currentYearIdx = json.currentYearIdx || 0;
+    APP.dirty = false;
+    APP.sourceName = json.sourceName + ' (sesión Drive · ' + new Date(json.savedAt).toLocaleString('es-CO') + ')';
+    afterDataLoaded();
+    closeDriveModal();
+    toast('Sesión cargada desde Drive', 'ok');
+  } catch (err) {
+    console.error(err);
+    toast('Error cargando desde Drive: ' + err.message, 'err');
+  }
+}
+
+async function driveUploadPdf(doc, filename) {
+  if (!APP.driveToken) { toast('Inicia sesión con Google Drive primero', 'err'); return; }
+  try {
+    toast('Subiendo PDF a Drive…');
+    const folderId = await ensureDriveFolder();
+    const blob = doc.output('blob');
+    const metadata = { name: filename, parents: [folderId], mimeType: 'application/pdf' };
+    const boundary = '-------sim271828';
+    const arrayBuf = await blob.arrayBuffer();
+    const base64Data = btoa(new Uint8Array(arrayBuf).reduce((d,b)=>d+String.fromCharCode(b),''));
+    const body =
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
+      `--${boundary}\r\nContent-Type: application/pdf\r\nContent-Transfer-Encoding: base64\r\n\r\n${base64Data}\r\n--${boundary}--`;
+    await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+      method: 'POST',
+      headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+      body
+    });
+    toast('PDF subido a Google Drive', 'ok');
+    logHistoryEntry('PDF', APP.years[APP.currentYearIdx], 'Google Drive');
+  } catch (err) {
+    console.error(err);
+    toast('Error subiendo PDF a Drive: ' + err.message, 'err');
+  }
+}
+/* ============================================================
+   BOOTSTRAP / EVENT LISTENERS
+   ============================================================ */
+
+document.addEventListener('DOMContentLoaded', () => {
+  initLoginUI();
+  initSensitivityUI();
+  initPredictionsUI();
+
+  // Nav
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchView(btn.dataset.view));
+  });
+
+  // Upload
+  const fileInput = document.getElementById('fileInput');
+  document.getElementById('btnUpload').addEventListener('click', () => fileInput.click());
+  document.getElementById('emptyUploadBtn').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files && e.target.files[0]) {
+      handleExcelUpload(e.target.files[0]);
+      fileInput.value = '';
+    }
+  });
+
+  // Demo
+  document.getElementById('btnLoadDemo').addEventListener('click', () => { loadDemoData(); toast('Modelo de ejemplo cargado', 'ok'); });
+  document.getElementById('emptyDemoBtn').addEventListener('click', () => { loadDemoData(); toast('Modelo de ejemplo cargado', 'ok'); });
+
+  // Edit mode
+  document.getElementById('btnEditMode').addEventListener('click', toggleEditMode);
+
+  // Reset edits
+  document.getElementById('btnReset').addEventListener('click', () => {
+    if (!can('edit')) { toast('Tu rol no tiene permiso para esta acción', 'err'); return; }
+    if (!APP.data) return;
+    if (!confirm('¿Restablecer todos los cambios realizados en las tablas? Esto no afecta archivos ya guardados en Drive.')) return;
+    if (APP._originalData) {
+      APP.data = deepClone(APP._originalData);
+    }
+    APP.dirty = false;
+    document.getElementById('dataStatusDot').classList.remove('warn');
+    document.getElementById('dataStatusDot').classList.add('ok');
+    document.getElementById('dataStatusText').textContent = 'Datos cargados';
+    renderAll();
+    toast('Cambios restablecidos');
+  });
+
+  // PDF
+  document.getElementById('btnPdf').addEventListener('click', () => {
+    const doc = exportPdf();
+    if (doc && APP.driveToken) {
+      // offer drive upload too
+      setTimeout(() => {
+        if (confirm('¿También quieres subir este PDF a tu Google Drive?')) {
+          driveUploadPdf(doc, 'Reporte_Indicadores_' + APP.years[APP.currentYearIdx] + '.pdf');
+        }
+      }, 300);
+    }
+  });
+
+  // Excel
+  document.getElementById('btnExcel').addEventListener('click', exportExcel);
+
+  // Strategies / checks / sensitivity reset are wired inside their own init functions,
+  // but the "generate" / "run" buttons live in the views:
+  const genStratBtn = document.getElementById('btnGenStrategies');
+  if (genStratBtn) genStratBtn.addEventListener('click', renderStrategies);
+  const runChecksBtn = document.getElementById('btnRunChecks');
+  if (runChecksBtn) runChecksBtn.addEventListener('click', renderAlerts);
+  const sendAlertBtn = document.getElementById('btnSendAlertEmail');
+  if (sendAlertBtn) sendAlertBtn.addEventListener('click', sendAlertEmail);
+
+  // Drive modal
+  document.getElementById('btnDrive').addEventListener('click', () => {
+    if (!can('drive')) { toast('Tu rol no tiene permiso para usar Google Drive', 'err'); return; }
+    openDriveModal();
+  });
+  document.getElementById('btnDriveCancel').addEventListener('click', closeDriveModal);
+  document.getElementById('btnDriveCancel2').addEventListener('click', closeDriveModal);
+  document.getElementById('btnDriveSignIn').addEventListener('click', driveSignIn);
+  document.getElementById('btnDriveSignOut').addEventListener('click', driveSignOut);
+  document.getElementById('btnDriveSave').addEventListener('click', driveSaveSession);
+  document.getElementById('btnDriveLoad').addEventListener('click', driveLoadSession);
+  document.getElementById('driveModal').addEventListener('click', (e) => { if (e.target.id === 'driveModal') closeDriveModal(); });
+
+  renderHistorial();
+
+  // Warn before leaving with unsaved edits
+  window.addEventListener('beforeunload', (e) => {
+    if (APP.dirty) { e.preventDefault(); e.returnValue = ''; }
+  });
+});
+
+// keep a pristine copy right after any fresh load (for "restablecer cambios")
+const _origAfterDataLoaded = afterDataLoaded;
+afterDataLoaded = function() {
+  APP._originalData = deepClone(APP.data);
+  _origAfterDataLoaded();
+  applyRolePermissions();
+};
+
+/* ============================================================
+   MÓDULO: USUARIOS Y ROLES
+   ============================================================ */
+
+// Contraseñas simples por rol (organización de acceso, no seguridad real
+// — cualquiera con el código fuente puede verlas; útil para uso en aula/equipo).
+const ROLE_PASSWORDS = {
+  admin: 'admin2026',
+  financiero: 'financiero2026',
+  consulta: 'consulta2026'
+};
+const ROLE_LABELS = { admin: 'Administrador', financiero: 'Financiero', consulta: 'Consulta' };
+
+// Permission matrix: which actions each role can perform
+const PERMISSIONS = {
+  admin:      { edit:true,  export:true,  drive:true,  email:true,  users:true,  strategies:true, sensitivity:true },
+  financiero: { edit:true,  export:true,  drive:true,  email:true,  users:false, strategies:true, sensitivity:true },
+  consulta:   { edit:false, export:false, drive:false, email:false, users:false, strategies:true, sensitivity:true }
+};
+
+APP.session = { role: null, name: null };
+
+function can(action) {
+  if (!APP.session.role) return false;
+  return !!PERMISSIONS[APP.session.role][action];
+}
+
+function applyRolePermissions() {
+  const role = APP.session.role;
+  if (!role) return;
+
+  document.getElementById('roleDot').className = 'role-dot ' + role;
+  document.getElementById('userNameLabel').textContent = APP.session.name || ROLE_LABELS[role];
+  document.getElementById('userRoleLabel').textContent = ROLE_LABELS[role];
+
+  // Edit-related controls
+  const editLocked = !can('edit');
+  document.getElementById('btnEditMode').classList.toggle('role-locked', editLocked);
+  document.querySelectorAll('td.editable').forEach(td => {
+    td.setAttribute('contenteditable', can('edit') && APP.editModeOn ? 'true' : 'false');
+  });
+
+  // Export controls
+  document.getElementById('btnPdf').classList.toggle('role-readonly', !can('export'));
+  document.getElementById('btnExcel').classList.toggle('role-readonly', !can('export'));
+
+  // Drive
+  document.getElementById('btnDrive').classList.toggle('role-readonly', !can('drive'));
+
+  // Email alert panel
+  const emailPanel = document.getElementById('alertEmailPanel');
+  if (emailPanel) emailPanel.classList.toggle('role-locked', !can('email'));
+
+  // Reset button only for those who can edit
+  document.getElementById('btnReset').classList.toggle('role-locked', !can('edit'));
+}
+
+function loginAttempt() {
+  const selected = document.querySelector('.role-opt.active');
+  const role = selected ? selected.dataset.role : 'consulta';
+  const pass = document.getElementById('loginPass').value;
+  const name = document.getElementById('loginName').value.trim();
+  const errEl = document.getElementById('loginError');
+
+  if (pass !== ROLE_PASSWORDS[role]) {
+    errEl.textContent = 'Contraseña incorrecta para el rol seleccionado.';
+    return;
+  }
+  errEl.textContent = '';
+  APP.session.role = role;
+  APP.session.name = name || null;
+  document.getElementById('loginModal').style.display = 'none';
+  applyRolePermissions();
+  toast('Sesión iniciada como ' + ROLE_LABELS[role], 'ok');
+}
+
+function logout() {
+  APP.session = { role: null, name: null };
+  document.getElementById('loginPass').value = '';
+  document.getElementById('loginName').value = '';
+  document.getElementById('loginError').textContent = '';
+  document.getElementById('loginModal').style.display = 'flex';
+}
+
+function initLoginUI() {
+  document.querySelectorAll('.role-opt').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.role-opt').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    });
+  });
+  document.getElementById('btnLoginSubmit').addEventListener('click', loginAttempt);
+  document.getElementById('loginPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') loginAttempt(); });
+  document.getElementById('btnLogout').addEventListener('click', logout);
+}
+/* ============================================================
+   MÓDULO: MODO EDICIÓN EXPLÍCITO
+   ============================================================ */
+
+APP.editModeOn = false;
+
+function toggleEditMode() {
+  if (!can('edit')) { toast('Tu rol no tiene permiso para editar datos', 'err'); return; }
+  if (!APP.data) { toast('Carga datos primero', 'err'); return; }
+  APP.editModeOn = !APP.editModeOn;
+  document.getElementById('editModeLabel').textContent = APP.editModeOn ? 'Activado' : 'Desactivado';
+  document.getElementById('btnEditMode').classList.toggle('btn-gold', APP.editModeOn);
+  document.querySelectorAll('td.editable').forEach(td => {
+    td.setAttribute('contenteditable', APP.editModeOn ? 'true' : 'false');
+  });
+  toast(APP.editModeOn ? 'Modo edición activado: haz clic en cualquier celda para modificarla' : 'Modo edición desactivado');
+}
+
+/* ============================================================
+   MÓDULO: ANÁLISIS DE SENSIBILIDAD (what-if)
+   ============================================================ */
+
+APP.sensitivity = { ingresos: 0, costos: 0, gastos: 0, deuda: 0 };
+
+function computeSensitivityScenario() {
+  const y = APP.currentYearIdx;
+  const s = APP.sensitivity;
+
+  const ingresosBase = getSeries('resultados','Ingresos netos por ventas')[y] || 0;
+  const costoBase = getSeries('resultados','Costo de mercancías vendidas')[y] || 0; // negative
+  const gastosVentaBase = getSeries('resultados','Gastos de venta y distribución')[y] || 0; // negative
+  const gastosAdminBase = getSeries('resultados','Gastos administrativos')[y] || 0; // negative
+  const otrosOpBase = getSeries('resultados','Otros resultados operativos netos')[y] || 0;
+  const resultadoFinBase = getSeries('resultados','Resultado financiero')[y] || 0; // negative typically
+  const otrosNoOpBase = getSeries('resultados','Otros resultados no operativos netos')[y] || 0;
+  const impuestoBase = getSeries('resultados','Impuesto a la renta')[y] || 0;
+  const activosBase = getSeries('balance','Activos Totales')[y] || 0;
+  const patrimonioBase = getSeries('balance','Total de patrimonio')[y] || 0;
+  const pasivosBase = getSeries('balance','Pasivos Totales')[y] || 0;
+
+  const ingresos = ingresosBase * (1 + s.ingresos/100);
+  const costo = costoBase * (1 + s.costos/100);
+  const gastosVenta = gastosVentaBase * (1 + s.gastos/100);
+  const gastosAdmin = gastosAdminBase * (1 + s.gastos/100);
+  const resultadoFin = resultadoFinBase * (1 + s.deuda/100);
+  const pasivos = pasivosBase * (1 + s.deuda/100);
+
+  const utilidadBruta = ingresos + costo;
+  const ebit = utilidadBruta + gastosVenta + gastosAdmin + otrosOpBase;
+  const gananciaAntesImp = ebit + resultadoFin + otrosNoOpBase;
+  // keep effective tax rate from base scenario where possible
+  const baseAntesImp = getSeries('resultados','Ganancias antes de impuestos')[y];
+  const effRate = (baseAntesImp && baseAntesImp !== 0) ? (impuestoBase / baseAntesImp) : 0;
+  const impuesto = gananciaAntesImp * effRate;
+  const gananciaNeta = gananciaAntesImp + impuesto;
+
+  const activos = activosBase; // not modeling balance sheet drift, keep base for ratio context
+  const patrimonio = patrimonioBase + (gananciaNeta - (getSeries('resultados','Ganancia (Pérdida) Neta')[y] || 0));
+
+  const roa = activos !== 0 ? gananciaNeta / activos : null;
+  const roe = patrimonio !== 0 ? gananciaNeta / patrimonio : null;
+  const margenNeto = ingresos !== 0 ? gananciaNeta / ingresos : null;
+  const deudaPatrimonio = patrimonio !== 0 ? pasivos / patrimonio : null;
+
+  return {
+    ingresos, utilidadBruta, ebit, gananciaNeta,
+    base: {
+      ingresos: ingresosBase,
+      utilidadBruta: getSeries('resultados','Utilidad bruta')[y],
+      ebit: getSeries('resultados','Ganancia operativa (EBIT)')[y],
+      gananciaNeta: getSeries('resultados','Ganancia (Pérdida) Neta')[y]
+    },
+    roa, roe, margenNeto, deudaPatrimonio
+  };
+}
+
+function renderSensitivity() {
+  if (!APP.data) return;
+  ['ingresos','costos','gastos','deuda'].forEach(k => {
+    const slider = document.getElementById('sens' + k.charAt(0).toUpperCase() + k.slice(1));
+    const label = document.getElementById('sens' + k.charAt(0).toUpperCase() + k.slice(1) + 'Val');
+    if (slider && label) label.textContent = (APP.sensitivity[k] >= 0 ? '+' : '') + APP.sensitivity[k] + '%';
+  });
+
+  const sc = computeSensitivityScenario();
+
+  // chart: base vs scenario for key P&L lines
+  destroyChart('sensitivity');
+  const ctx = document.getElementById('chartSensitivity');
+  if (ctx) {
+    APP.charts.sensitivity = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: ['Ingresos','Utilidad bruta','EBIT','Ganancia neta'],
+        datasets: [
+          { label: 'Escenario base', data: [sc.base.ingresos, sc.base.utilidadBruta, sc.base.ebit, sc.base.gananciaNeta], backgroundColor: '#9aa5b4', borderRadius: 4 },
+          { label: 'Escenario simulado', data: [sc.ingresos, sc.utilidadBruta, sc.ebit, sc.gananciaNeta], backgroundColor: '#c9a227', borderRadius: 4 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { y: { ticks: { callback: v => v.toLocaleString('es-CO') } } },
+        plugins: { legend: { position: 'bottom' } }
+      }
+    });
+  }
+
+  const kpiWrap = document.getElementById('sensKpis');
+  if (kpiWrap) {
+    const rows = [
+      { label: 'Ganancia neta', val: sc.gananciaNeta, base: sc.base.gananciaNeta, fmt: fmtMoney },
+      { label: 'ROA simulado', val: sc.roa, fmt: fmtPct },
+      { label: 'ROE simulado', val: sc.roe, fmt: fmtPct },
+      { label: 'Margen neto simulado', val: sc.margenNeto, fmt: fmtPct },
+      { label: 'Deuda / Patrimonio simulado', val: sc.deudaPatrimonio, fmt: fmtX }
+    ];
+    kpiWrap.innerHTML = rows.map(r => {
+      let deltaHtml = '';
+      if (r.base !== undefined && r.base) {
+        const d = (r.val - r.base) / Math.abs(r.base);
+        deltaHtml = `<span class="sk-delta ${d>=0?'pos':'neg'}">${d>=0?'▲':'▼'} ${fmtPct(Math.abs(d))}</span>`;
+      }
+      return `<div class="sens-kpi-row"><span class="sk-label">${r.label}</span><span><span class="sk-val">${r.fmt(r.val)}</span>${deltaHtml}</span></div>`;
+    }).join('');
+  }
+}
+
+function initSensitivityUI() {
+  ['Ingresos','Costos','Gastos','Deuda'].forEach(key => {
+    const slider = document.getElementById('sens' + key);
+    if (!slider) return;
+    slider.addEventListener('input', () => {
+      APP.sensitivity[key.toLowerCase()] = parseInt(slider.value, 10);
+      renderSensitivity();
+    });
+  });
+  const resetBtn = document.getElementById('btnSensReset');
+  if (resetBtn) resetBtn.addEventListener('click', () => {
+    APP.sensitivity = { ingresos: 0, costos: 0, gastos: 0, deuda: 0 };
+    ['Ingresos','Costos','Gastos','Deuda'].forEach(key => {
+      const slider = document.getElementById('sens' + key);
+      if (slider) slider.value = 0;
+    });
+    renderSensitivity();
+  });
+}
+/* ============================================================
+   MÓDULO: DIAGNÓSTICO (SEMÁFORO POR CATEGORÍA)
+   ============================================================ */
+
+function safeRatio(section, label, yIdx) {
+  const v = getSeries(section, label)[yIdx];
+  return (v === null || v === undefined || isNaN(v)) ? null : v;
+}
+function ratioVal(category, label, yIdx) {
+  const cat = APP.data.ratios && APP.data.ratios[category];
+  if (!cat || !cat[label]) return null;
+  const v = cat[label][yIdx];
+  return (v === null || v === undefined || isNaN(v)) ? null : v;
+}
+// fuzzy lookup: find first key in category matching a regex (sheets vary in exact wording)
+function ratioFind(category, regex, yIdx) {
+  const cat = APP.data.ratios && APP.data.ratios[category];
+  if (!cat) return null;
+  const key = Object.keys(cat).find(k => regex.test(k));
+  if (!key) return null;
+  const v = cat[key][yIdx];
+  return (v === null || v === undefined || isNaN(v)) ? null : v;
+}
+
+function diagnoseCategory(key, yIdx) {
+  switch (key) {
+    case 'rentabilidad': {
+      const roe = ratioFind('rentabilidad', /ROE|patrimonio/i, yIdx);
+      const margenNeto = ratioFind('rentabilidad', /margen neto/i, yIdx);
+      if (roe === null && margenNeto === null) return null;
+      let level = 'verde', decision;
+      if ((roe !== null && roe < 0) || (margenNeto !== null && margenNeto < 0)) {
+        level = 'rojo';
+        decision = 'La empresa generó pérdidas en el período. Prioridad: revisar estructura de costos y gastos antes de buscar crecimiento en ventas.';
+      } else if ((roe !== null && roe < 0.08) || (margenNeto !== null && margenNeto < 0.03)) {
+        level = 'amarillo';
+        decision = 'Rentabilidad positiva pero por debajo de un nivel saludable. Evaluar mejoras en margen bruto o eficiencia operativa.';
+      } else {
+        decision = 'Niveles de rentabilidad saludables. Mantener la disciplina de costos actual y evaluar oportunidades de crecimiento.';
+      }
+      return { level, decision, metric: `ROE: ${roe===null?'—':fmtPct(roe)} · Margen neto: ${margenNeto===null?'—':fmtPct(margenNeto)}` };
+    }
+    case 'liquidez': {
+      const rl = ratioFind('liquidez', /raz[oó]n de liquidez/i, yIdx);
+      const pa = ratioFind('liquidez', /prueba [aá]cida/i, yIdx);
+      if (rl === null) return null;
+      let level = 'verde', decision;
+      if (rl < 1) {
+        level = 'rojo';
+        decision = 'Los pasivos corrientes superan los activos corrientes. Riesgo de tensión de caja en el corto plazo: priorizar gestión de cobro y negociación de plazos con proveedores.';
+      } else if (rl < 1.3) {
+        level = 'amarillo';
+        decision = 'Liquidez ajustada. Conviene monitorear de cerca el ciclo de caja y mantener un colchón de efectivo.';
+      } else {
+        decision = 'Liquidez adecuada para cubrir obligaciones de corto plazo.';
+      }
+      return { level, decision, metric: `Razón corriente: ${fmtX(rl)} · Prueba ácida: ${pa===null?'—':fmtX(pa)}` };
+    }
+    case 'endeudamiento': {
+      const da = ratioFind('endeudamiento', /deuda\/activos/i, yIdx);
+      const ap = ratioFind('endeudamiento', /activos\/patrimonio/i, yIdx);
+      if (da === null && ap === null) return null;
+      let level = 'verde', decision;
+      if ((da !== null && da > 0.6) || (ap !== null && ap > 4)) {
+        level = 'rojo';
+        decision = 'Nivel de apalancamiento elevado. Evaluar refinanciación, reducción de pasivos y postergar nuevo endeudamiento.';
+      } else if ((da !== null && da > 0.35) || (ap !== null && ap > 2.5)) {
+        level = 'amarillo';
+        decision = 'Apalancamiento moderado. Mantener bajo control el crecimiento de la deuda frente al patrimonio.';
+      } else {
+        decision = 'Estructura de capital conservadora, con espacio para apalancamiento adicional si se requiere financiar crecimiento.';
+      }
+      return { level, decision, metric: `Deuda/Activos: ${da===null?'—':fmtPct(da)} · Activos/Patrimonio: ${ap===null?'—':fmtX(ap)}` };
+    }
+    case 'actividad': {
+      const rotInv = ratioFind('actividad', /rotaci[oó]n de inventario/i, yIdx);
+      const rotCxC = ratioFind('actividad', /cuentas por cobrar/i, yIdx);
+      if (rotInv === null && rotCxC === null) return null;
+      let level = 'verde', decision;
+      if (rotInv !== null && rotInv < 2) {
+        level = 'amarillo';
+        decision = 'Rotación de inventario baja: el capital queda inmovilizado más tiempo del deseable. Revisar política de compras e inventario.';
+      } else {
+        decision = 'Rotación de activos operativos en niveles razonables frente al histórico de la empresa.';
+      }
+      return { level, decision, metric: `Rotación inventario: ${rotInv===null?'—':fmtX(rotInv)} · Rotación CxC: ${rotCxC===null?'—':fmtX(rotCxC)}` };
+    }
+    case 'altman': {
+      const z = computeZScore(yIdx);
+      if (z === null) return null;
+      let level = 'verde', decision;
+      if (z < 1.1) { level = 'rojo'; decision = 'Zona de riesgo según Altman. Se recomienda un plan de estabilización financiera a corto plazo.'; }
+      else if (z < 2.6) { level = 'amarillo'; decision = 'Zona gris: sin señales críticas, pero conviene monitorear la tendencia del Z-Score año a año.'; }
+      else { decision = 'Zona segura según el modelo de Altman, baja probabilidad de dificultades financieras.'; }
+      return { level, decision, metric: `Z-Score: ${z.toFixed(2)}` };
+    }
+  }
+  return null;
+}
+
+const DIAG_TITLES = {
+  rentabilidad: 'Rentabilidad', liquidez: 'Liquidez', endeudamiento: 'Endeudamiento',
+  actividad: 'Actividad', altman: 'Solidez financiera (Altman)'
+};
+
+function renderDiagnostico() {
+  const grid = document.getElementById('diagGrid');
+  if (!grid) return;
+  if (!APP.data) { grid.innerHTML = ''; return; }
+  const y = APP.currentYearIdx;
+  const order = ['rentabilidad','liquidez','endeudamiento','actividad','altman'];
+  let html = '';
+  order.forEach(key => {
+    const d = diagnoseCategory(key, y);
+    if (!d) return;
+    const chipText = d.level === 'verde' ? 'SALUDABLE' : d.level === 'amarillo' ? 'ATENCIÓN' : 'CRÍTICO';
+    html += `<div class="diag-card semaforo-${d.level}">
+      <div class="diag-head"><h4>${DIAG_TITLES[key]}</h4><span class="diag-chip">${chipText}</span></div>
+      <p>${d.metric}</p>
+      <div class="diag-decision"><b>Decisión sugerida:</b> ${d.decision}</div>
+    </div>`;
+  });
+  grid.innerHTML = html || '<div class="alert-empty">No hay suficientes datos para generar el diagnóstico de este año.</div>';
+}
+
+/* ============================================================
+   MÓDULO: ESTRATEGIAS RECOMENDADAS (motor de reglas)
+   ============================================================ */
+
+function generateStrategies(yIdx) {
+  const strategies = [];
+  const push = (priority, title, text, indicator) => strategies.push({ priority, title, text, indicator });
+
+  const roe = ratioFind('rentabilidad', /ROE|patrimonio/i, yIdx);
+  const margenBruto = ratioFind('rentabilidad', /margen de ganancia bruta/i, yIdx);
+  const margenNeto = ratioFind('rentabilidad', /margen neto/i, yIdx);
+  const rl = ratioFind('liquidez', /raz[oó]n de liquidez/i, yIdx);
+  const pa = ratioFind('liquidez', /prueba [aá]cida/i, yIdx);
+  const da = ratioFind('endeudamiento', /deuda\/activos/i, yIdx);
+  const dCap = ratioFind('endeudamiento', /deuda\/capital/i, yIdx);
+  const rotInv = ratioFind('actividad', /rotaci[oó]n de inventario/i, yIdx);
+  const rotCxC = ratioFind('actividad', /cuentas por cobrar/i, yIdx);
+  const rotCxP = ratioFind('actividad', /cuentas por pagar/i, yIdx);
+  const z = computeZScore(yIdx);
+  const gananciaNeta = getSeries('resultados','Ganancia (Pérdida) Neta')[yIdx];
+  const ebitda = getSeries('resultados','EBITDA')[yIdx];
+
+  if (gananciaNeta !== null && gananciaNeta < 0) {
+    push('alta', 'Estabilizar la rentabilidad antes de crecer',
+      'El período cerró con pérdida neta. Antes de invertir en crecimiento, conviene hacer una revisión profunda de la estructura de costos fijos y variables, y evaluar líneas de producto o servicio con margen negativo.',
+      'Ganancia neta: ' + fmtMoney(gananciaNeta));
+  }
+  if (margenBruto !== null && margenBruto < 0.35) {
+    push('media', 'Revisar estrategia de precios y costos directos',
+      'El margen bruto está por debajo de un rango competitivo típico. Evaluar renegociación con proveedores, mezcla de productos y política de precios.',
+      'Margen bruto: ' + fmtPct(margenBruto));
+  }
+  if (rl !== null && rl < 1.2) {
+    push(rl < 1 ? 'alta' : 'media', 'Fortalecer el capital de trabajo',
+      'La razón de liquidez está ajustada. Se recomienda acelerar la rotación de cartera, negociar plazos más amplios con proveedores y mantener una reserva de caja para cubrir picos de pago.',
+      'Razón de liquidez: ' + fmtX(rl));
+  }
+  if (pa !== null && pa < 0.6) {
+    push('media', 'Reducir dependencia del inventario para cubrir pasivos',
+      'La prueba ácida indica que, sin contar el inventario, la cobertura de pasivos corrientes es limitada. Evaluar líneas de crédito de respaldo de corto plazo.',
+      'Prueba ácida: ' + fmtX(pa));
+  }
+  if (da !== null && da > 0.5) {
+    push('alta', 'Plan de desapalancamiento',
+      'La proporción de deuda sobre activos totales es alta. Priorizar la amortización de pasivos financieros antes de asumir nueva deuda, y explorar fuentes de financiación con patrimonio si se requiere capital.',
+      'Deuda/Activos: ' + fmtPct(da));
+  } else if (dCap !== null && dCap < 0.2 && gananciaNeta !== null && gananciaNeta > 0) {
+    push('baja', 'Capacidad de apalancamiento disponible',
+      'El nivel de endeudamiento es bajo en relación con el capital. Si existen proyectos de inversión rentables, hay espacio para financiarlos con deuda sin comprometer la solidez financiera.',
+      'Deuda/Capital: ' + fmtX(dCap));
+  }
+  if (rotInv !== null && rotInv < 2.5) {
+    push('media', 'Optimizar la gestión de inventarios',
+      'La rotación de inventario es baja frente al histórico. Revisar políticas de compra, productos de baja rotación y posibles excesos de stock que inmovilizan capital de trabajo.',
+      'Rotación de inventario: ' + fmtX(rotInv));
+  }
+  if (rotCxC !== null && rotCxP !== null && rotCxC < rotCxP) {
+    push('media', 'Acortar el ciclo de cobro frente al de pago',
+      'La empresa cobra más lento de lo que paga a proveedores, lo cual presiona el capital de trabajo. Evaluar incentivos por pronto pago a clientes y políticas de crédito más estrictas.',
+      `Rotación CxC: ${fmtX(rotCxC)} vs Rotación CxP: ${fmtX(rotCxP)}`);
+  }
+  if (z !== null && z < 2.6) {
+    push(z < 1.1 ? 'alta' : 'media', 'Monitoreo activo de solidez financiera (Altman)',
+      'El Z-Score se ubica en zona gris o de riesgo. Se sugiere construir un tablero de seguimiento mensual de liquidez, endeudamiento y rentabilidad operativa para anticipar tensiones financieras.',
+      'Z-Score: ' + z.toFixed(2));
+  }
+  if (ebitda !== null && ebitda > 0 && margenNeto !== null && margenNeto < 0.02) {
+    push('media', 'Revisar la carga financiera y no operativa',
+      'La empresa genera EBITDA positivo pero el margen neto es muy bajo, lo que sugiere que el resultado financiero o no operativo está erosionando la utilidad. Evaluar la estructura de deuda y su costo financiero.',
+      'EBITDA: ' + fmtMoney(ebitda) + ' · Margen neto: ' + fmtPct(margenNeto));
+  }
+
+  if (!strategies.length) {
+    push('baja', 'Mantener el rumbo actual',
+      'Los indicadores disponibles no muestran señales de alerta relevantes para este período. Se recomienda mantener la disciplina financiera actual y revisar la posición trimestralmente.',
+      '—');
+  }
+
+  const order = { alta: 0, media: 1, baja: 2 };
+  return strategies.sort((a,b) => order[a.priority] - order[b.priority]);
+}
+
+function renderStrategies() {
+  const wrap = document.getElementById('strategiesList');
+  if (!wrap) return;
+  if (!APP.data) { wrap.innerHTML = ''; return; }
+  const list = generateStrategies(APP.currentYearIdx);
+  wrap.innerHTML = list.map(s => `
+    <div class="strategy-card">
+      <h4>${s.title} <span class="strategy-priority ${s.priority}">${s.priority === 'alta' ? 'Prioridad alta' : s.priority === 'media' ? 'Prioridad media' : 'Prioridad baja'}</span></h4>
+      <p>${s.text}</p>
+      <div class="strategy-indicator">Basado en: ${s.indicator}</div>
+    </div>
+  `).join('');
+}
+/* ============================================================
+   MÓDULO: PREDICCIONES (regresión lineal simple)
+   ============================================================ */
+
+APP.predictionHorizon = 1;
+
+// Simple least-squares linear regression: returns {slope, intercept}
+function linearRegression(xs, ys) {
+  const n = xs.length;
+  if (n < 2) return null;
+  const sumX = xs.reduce((a,b)=>a+b,0);
+  const sumY = ys.reduce((a,b)=>a+b,0);
+  const sumXY = xs.reduce((a,x,i)=>a+x*ys[i],0);
+  const sumX2 = xs.reduce((a,x)=>a+x*x,0);
+  const denom = (n*sumX2 - sumX*sumX);
+  if (denom === 0) return null;
+  const slope = (n*sumXY - sumX*sumY) / denom;
+  const intercept = (sumY - slope*sumX) / n;
+  return { slope, intercept };
+}
+
+function projectSeries(label, series, horizon) {
+  // series stored newest-first; build chronological pairs (x=0,1,2... oldest to newest)
+  const chrono = series.slice().reverse();
+  const points = chrono.map((v,i)=>({x:i, y:v})).filter(p => p.y !== null && p.y !== undefined && !isNaN(p.y));
+  if (points.length < 2) return null;
+  const reg = linearRegression(points.map(p=>p.x), points.map(p=>p.y));
+  if (!reg) return null;
+  const lastX = chrono.length - 1;
+  const projections = [];
+  for (let h = 1; h <= horizon; h++) {
+    projections.push(reg.slope * (lastX + h) + reg.intercept);
+  }
+  return { reg, projections, historical: chrono };
+}
+
+const PREDICT_LINES = [
+  { section:'resultados', label:'Ingresos netos por ventas', name:'Ingresos netos' },
+  { section:'resultados', label:'Utilidad bruta', name:'Utilidad bruta' },
+  { section:'resultados', label:'EBITDA', name:'EBITDA' },
+  { section:'resultados', label:'Ganancia (Pérdida) Neta', name:'Ganancia neta' }
+];
+
+function buildFutureYearLabels(horizon) {
+  // APP.years stored newest-first; last (oldest) chronological year is APP.years[APP.years.length-1]
+  const newestYear = parseInt(APP.years[0], 10);
+  const labels = [];
+  for (let h = 1; h <= horizon; h++) labels.push(String(newestYear + h));
+  return labels;
+}
+
+function renderPredicciones() {
+  if (!APP.data) return;
+  const horizon = APP.predictionHorizon;
+  const chronoLabels = chronoYears();
+  const futureLabels = buildFutureYearLabels(horizon);
+  const allLabels = [...chronoLabels, ...futureLabels];
+
+  const palette = [CHART_COLORS.navy, CHART_COLORS.blue, CHART_COLORS.gold, CHART_COLORS.red];
+  const datasets = [];
+  const tableRows = [];
+
+  PREDICT_LINES.forEach((line, idx) => {
+    const series = getSeries(line.section, line.label);
+    const proj = projectSeries(line.label, series, horizon);
+    if (!proj) return;
+    const histData = proj.historical;
+    const fullData = [...histData, ...proj.projections];
+    datasets.push({
+      label: line.name,
+      data: fullData,
+      borderColor: palette[idx % palette.length],
+      backgroundColor: 'transparent',
+      tension: .25,
+      segment: {
+        borderDash: ctx => ctx.p0DataIndex >= histData.length - 1 ? [6,4] : undefined
+      }
+    });
+    tableRows.push({ name: line.name, projections: proj.projections, trend: proj.reg.slope >= 0 ? 'pos' : 'neg' });
+  });
+
+  destroyChart('predicciones');
+  const ctx = document.getElementById('chartPredicciones');
+  if (ctx && datasets.length) {
+    APP.charts.predicciones = new Chart(ctx, {
+      type: 'line',
+      data: { labels: allLabels, datasets },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { y: { ticks: { callback: v => v.toLocaleString('es-CO') } } },
+        plugins: { legend: { position: 'bottom' },
+          tooltip: { callbacks: { afterTitle: (items) => items[0].dataIndex >= chronoLabels.length ? '(proyectado)' : '' } } }
+      }
+    });
+  }
+
+  const table = document.getElementById('tblPredicciones');
+  if (table) {
+    let thead = '<thead><tr><th style="text-align:left">Indicador</th>' + futureLabels.map(y=>`<th>${y} (proyectado)</th>`).join('') + '</tr></thead>';
+    let tbody = '<tbody>' + tableRows.map(r => {
+      return `<tr><td>${r.name} ${r.trend==='pos'?'▲':'▼'}</td>` + r.projections.map(v => `<td>${fmtMoney(v)}</td>`).join('') + '</tr>';
+    }).join('') + '</tbody>';
+    table.innerHTML = tableRows.length ? (thead + tbody) : '<tr><td style="padding:20px;color:var(--ink-soft)">No hay suficientes años históricos para proyectar (se requieren al menos 2).</td></tr>';
+  }
+}
+
+function initPredictionsUI() {
+  const control = document.getElementById('horizonControl');
+  if (!control) return;
+  control.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      control.querySelectorAll('button').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      APP.predictionHorizon = parseInt(btn.dataset.h, 10);
+      renderPredicciones();
+    });
+  });
+}
+/* ============================================================
+   MÓDULO: ALERTAS E INCONSISTENCIAS EN LOS EEFF
+   ============================================================ */
+
+APP.lastAlerts = [];
+
+function runConsistencyChecks() {
+  const alerts = [];
+  const y = APP.currentYearIdx;
+  const year = APP.years[y];
+  const push = (sev, title, detail) => alerts.push({ sev, title, detail, year });
+
+  // 1. Balance equation: Activos Totales == Total de patrimonio y pasivos
+  const activos = getSeries('balance','Activos Totales')[y];
+  const totalPP = getSeries('balance','Total de patrimonio y pasivos')[y];
+  if (activos !== null && totalPP !== null) {
+    const diff = Math.abs(activos - totalPP);
+    const tol = Math.abs(activos) * 0.005; // 0.5% tolerance
+    if (diff > tol && diff > 1) {
+      push('alta', `El balance no cuadra en ${year}`,
+        `Activos Totales (${fmtMoney(activos)}) no coincide con Total de Patrimonio y Pasivos (${fmtMoney(totalPP)}). Diferencia: ${fmtMoney(diff)}.`);
+    }
+  }
+
+  // 2. Activos Totales == Activos corrientes + no corrientes
+  const corr = getSeries('balance','Activos Corrientes')[y];
+  const noCorr = getSeries('balance','Activos no corrientes')[y];
+  if (activos !== null && corr !== null && noCorr !== null) {
+    const diff = Math.abs(activos - (corr + noCorr));
+    if (diff > Math.abs(activos)*0.005 && diff > 1) {
+      push('media', `Descomposición de activos inconsistente en ${year}`,
+        `Activos corrientes + no corrientes (${fmtMoney(corr+noCorr)}) no coincide con el total de activos (${fmtMoney(activos)}).`);
+    }
+  }
+
+  // 3. Pasivos Totales == corrientes + no corrientes
+  const pasTot = getSeries('balance','Pasivos Totales')[y];
+  const pasCorr = getSeries('balance','Pasivos Corrientes')[y];
+  const pasNoCorr = getSeries('balance','Pasivos no corrientes')[y];
+  if (pasTot !== null && pasCorr !== null && pasNoCorr !== null) {
+    const diff = Math.abs(pasTot - (pasCorr + pasNoCorr));
+    if (diff > Math.abs(pasTot)*0.005 && diff > 1) {
+      push('media', `Descomposición de pasivos inconsistente en ${year}`,
+        `Pasivos corrientes + no corrientes (${fmtMoney(pasCorr+pasNoCorr)}) no coincide con el total de pasivos (${fmtMoney(pasTot)}).`);
+    }
+  }
+
+  // 4. Utilidad bruta = Ingresos + Costo de ventas (costo negativo)
+  const ingresos = getSeries('resultados','Ingresos netos por ventas')[y];
+  const costo = getSeries('resultados','Costo de mercancías vendidas')[y];
+  const utilBruta = getSeries('resultados','Utilidad bruta')[y];
+  if (ingresos !== null && costo !== null && utilBruta !== null) {
+    const diff = Math.abs(utilBruta - (ingresos + costo));
+    if (diff > Math.abs(ingresos || 1)*0.005 && diff > 1) {
+      push('media', `Utilidad bruta no concuerda en ${year}`,
+        `Ingresos + Costo de ventas (${fmtMoney(ingresos+costo)}) no coincide con la Utilidad bruta reportada (${fmtMoney(utilBruta)}).`);
+    }
+  }
+
+  // 5. Ganancia neta consistent between Estado de Resultados and Flujo de Efectivo
+  const gananciaResultados = getSeries('resultados','Ganancia (Pérdida) Neta')[y];
+  const gananciaFlujo = getSeries('flujo','Utilidad Neta')[y];
+  if (gananciaResultados !== null && gananciaFlujo !== null) {
+    const diff = Math.abs(gananciaResultados - gananciaFlujo);
+    if (diff > Math.abs(gananciaResultados||1)*0.01 && diff > 1) {
+      push('alta', `Utilidad neta no coincide entre estados en ${year}`,
+        `Estado de Resultados reporta ${fmtMoney(gananciaResultados)} y el Flujo de Efectivo parte de ${fmtMoney(gananciaFlujo)} como utilidad neta.`);
+    }
+  }
+
+  // 6. Negative equity
+  const patrimonio = getSeries('balance','Total de patrimonio')[y];
+  if (patrimonio !== null && patrimonio < 0) {
+    push('alta', `Patrimonio negativo en ${year}`,
+      `El patrimonio total es ${fmtMoney(patrimonio)}. Esto indica que los pasivos superan los activos: situación de alerta para acreedores e inversionistas.`);
+  }
+
+  // 7. EBITDA negative while EBIT positive (or vice versa with large gap) — possible D&A data issue
+  const ebit = getSeries('resultados','Ganancia operativa (EBIT)')[y];
+  const ebitda = getSeries('resultados','EBITDA')[y];
+  if (ebit !== null && ebitda !== null && ebitda < ebit) {
+    push('baja', `EBITDA menor que EBIT en ${year}`,
+      `EBITDA (${fmtMoney(ebitda)}) es menor que EBIT (${fmtMoney(ebit)}); dado que EBITDA suele sumar depreciación y amortización al EBIT, esto puede indicar un error de carga de datos.`);
+  }
+
+  // 8. Extreme year-over-year variation in revenue (>60%)
+  const prevY = y + 1 < APP.years.length ? y + 1 : null;
+  if (prevY !== null) {
+    const ingresosPrev = getSeries('resultados','Ingresos netos por ventas')[prevY];
+    if (ingresos !== null && ingresosPrev !== null && ingresosPrev !== 0) {
+      const varPct = (ingresos - ingresosPrev) / Math.abs(ingresosPrev);
+      if (Math.abs(varPct) > 0.6) {
+        push('media', `Variación atípica de ingresos ${APP.years[prevY]} → ${year}`,
+          `Los ingresos netos cambiaron ${fmtPct(varPct)} respecto al año anterior. Verificar si corresponde a un evento real (adquisición, nueva línea) o a un error de captura.`);
+      }
+    }
+  }
+
+  // 9. Missing critical fields
+  ['Activos Totales','Total de patrimonio','Pasivos Totales'].forEach(label => {
+    const v = getSeries('balance', label)[y];
+    if (v === null || v === undefined) {
+      push('baja', `Dato faltante: ${label} en ${year}`, `No se encontró un valor para "${label}" en el año ${year}.`);
+    }
+  });
+
+  APP.lastAlerts = alerts;
+  return alerts;
+}
+
+function renderAlerts() {
+  const wrap = document.getElementById('alertsList');
+  if (!wrap) return;
+  if (!APP.data) { wrap.innerHTML = '<div class="alert-empty">Carga datos para ejecutar la validación.</div>'; return; }
+  const alerts = runConsistencyChecks();
+  if (!alerts.length) {
+    wrap.innerHTML = '<div class="alert-empty">✓ No se detectaron inconsistencias en los estados financieros del año ' + APP.years[APP.currentYearIdx] + '.</div>';
+    return;
+  }
+  const icon = { alta:'⛔', media:'⚠', baja:'ℹ' };
+  wrap.innerHTML = alerts.map(a => `
+    <div class="alert-card sev-${a.sev}">
+      <div class="alert-icon">${icon[a.sev]}</div>
+      <div class="alert-body"><h5>${a.title}</h5><p>${a.detail}</p></div>
+    </div>
+  `).join('');
+}
+
+function buildAlertEmailBody(alerts) {
+  const icon = { alta:'[ALTA]', media:'[MEDIA]', baja:'[BAJA]' };
+  let body = `Resumen de inconsistencias detectadas — ${APP.sourceName}\nAño analizado: ${APP.years[APP.currentYearIdx]}\nFecha: ${new Date().toLocaleString('es-CO')}\n\n`;
+  if (!alerts.length) {
+    body += 'No se detectaron inconsistencias en los estados financieros para este año.\n';
+  } else {
+    alerts.forEach((a,i) => {
+      body += `${i+1}. ${icon[a.sev]} ${a.title}\n   ${a.detail}\n\n`;
+    });
+  }
+  body += '\n— Generado automáticamente por el Simulador de Indicadores Financieros.';
+  return body;
+}
+
+async function sendAlertEmail() {
+  if (!can('email')) { toast('Tu rol no tiene permiso para enviar alertas por correo', 'err'); return; }
+  const to = document.getElementById('alertEmailTo').value.trim();
+  if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) { toast('Ingresa un correo válido', 'err'); return; }
+  const alerts = APP.lastAlerts.length ? APP.lastAlerts : runConsistencyChecks();
+
+  if (!APP.driveToken) {
+    toast('Inicia sesión con Google (botón Google Drive) para poder enviar el correo', 'err');
+    return;
+  }
+
+  try {
+    toast('Enviando correo…');
+    const subject = `Alertas EEFF — ${APP.sourceName} (${APP.years[APP.currentYearIdx]})`;
+    const body = buildAlertEmailBody(alerts);
+    const rawMessage = [
+      `To: ${to}`,
+      `Subject: =?UTF-8?B?${btoa(unescape(encodeURIComponent(subject)))}?=`,
+      'Content-Type: text/plain; charset=UTF-8',
+      '',
+      body
+    ].join('\r\n');
+    const encoded = btoa(unescape(encodeURIComponent(rawMessage))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+
+    await driveFetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ raw: encoded })
+    });
+    toast('Alertas enviadas a ' + to, 'ok');
+    logHistoryEntry('Alerta por correo', APP.years[APP.currentYearIdx], to);
+  } catch (err) {
+    console.error(err);
+    toast('Error enviando el correo: ' + err.message + '. Verifica que el permiso de Gmail esté autorizado.', 'err');
+  }
+}
+/* ============================================================
+   MÓDULO: HISTORIAL DE INFORMES GENERADOS
+   ============================================================ */
+
+APP.history = [];
+
+function logHistoryEntry(tipo, anio, destino) {
+  const entry = {
+    fecha: new Date().toLocaleString('es-CO'),
+    tipo, anio,
+    usuario: (APP.session && (APP.session.name || ROLE_LABELS[APP.session.role])) || 'Sin sesión',
+    destino: destino || 'Descarga local'
+  };
+  APP.history.unshift(entry);
+  renderHistorial();
+}
+
+function renderHistorial() {
+  const body = document.getElementById('historialBody');
+  if (!body) return;
+  if (!APP.history.length) {
+    body.innerHTML = '<tr><td colspan="5" class="hist-empty">Aún no se han generado informes en esta sesión.</td></tr>';
+    return;
+  }
+  body.innerHTML = APP.history.map(h => `
+    <tr><td>${h.fecha}</td><td>${h.tipo}</td><td>${h.anio}</td><td>${h.usuario}</td><td>${h.destino}</td></tr>
+  `).join('');
+}
+
+/* ============================================================
+   MÓDULO: EXPORTAR A EXCEL (multi-hoja, con recomendaciones)
+   ============================================================ */
+
+function buildStatementSheetData(section, meta) {
+  const rows = APP.data[section];
+  const header = ['Cuenta', ...APP.years];
+  const body = Object.keys(rows).map(label => [label, ...rows[label].map(v => v === null ? '' : v)]);
+  return [header, ...body];
+}
+
+function buildRatioSheetData(category) {
+  const cat = APP.data.ratios && APP.data.ratios[category];
+  if (!cat) return [['Sin datos']];
+  const header = ['Indicador', ...APP.years];
+  const body = Object.entries(cat).map(([label, vals]) => [label, ...vals.map(v => v===null||v===undefined ? '' : v)]);
+  return [header, ...body];
+}
+
+function exportExcel() {
+  if (!can('export')) { toast('Tu rol no tiene permiso para exportar', 'err'); return; }
+  if (!APP.data) { toast('Carga datos antes de exportar', 'err'); return; }
+  try {
+    const wb = XLSX.utils.book_new();
+
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(buildStatementSheetData('resultados', META_RESULTADOS)), 'EstadoResultados');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(buildStatementSheetData('balance', META_BALANCE)), 'Balance');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(buildStatementSheetData('flujo', META_FLUJO)), 'FlujoEfectivo');
+
+    ['rentabilidad','liquidez','endeudamiento','actividad','tendencias'].forEach(cat => {
+      const data = buildRatioSheetData(cat);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(data), 'Ratios_' + cat.charAt(0).toUpperCase() + cat.slice(1));
+    });
+
+    // Recommendations sheet
+    const strategies = generateStrategies(APP.currentYearIdx);
+    const stratData = [['Prioridad','Estrategia','Recomendación','Basado en']];
+    strategies.forEach(s => stratData.push([s.priority.toUpperCase(), s.title, s.text, s.indicator]));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(stratData), 'Recomendaciones');
+
+    // Diagnosis sheet
+    const diagData = [['Categoría','Estado','Métricas','Decisión sugerida']];
+    ['rentabilidad','liquidez','endeudamiento','actividad','altman'].forEach(key => {
+      const d = diagnoseCategory(key, APP.currentYearIdx);
+      if (d) diagData.push([DIAG_TITLES[key], d.level === 'verde'?'Saludable':d.level==='amarillo'?'Atención':'Crítico', d.metric, d.decision]);
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(diagData), 'Diagnostico');
+
+    const fname = 'Indicadores_Financieros_' + APP.years[APP.currentYearIdx] + '.xlsx';
+    XLSX.writeFile(wb, fname);
+    toast('Excel generado: ' + fname, 'ok');
+    logHistoryEntry('Excel', APP.years[APP.currentYearIdx], 'Descarga local');
+  } catch (err) {
+    console.error(err);
+    toast('Error generando el Excel: ' + err.message, 'err');
+  }
+}
+
+</script>
+</body>
+</html>
